@@ -288,8 +288,7 @@ static void link_msg(void)               /* a whole SysEx from a link: F0 .. F7 
     if (b[4] == LK_BYE) {                /* the other let go */
         lk.off = 1u;
         lk.peer = 0u;
-        if (to == TO_BLE_DEV)
-            plat_ble_disconnect();
+        plat_ble_disconnect();
         app_say("LINK", "THE OTHER LET GO");
         ui.redraw |= RG_BLOCKS;
         return;
@@ -411,7 +410,7 @@ static void link_poll(void)
         st = plat_ble_device();
     }
     if (st == BLE_DEV_READY && lk.was != BLE_DEV_READY) {   /* linked: said, remembered (AUTO's name), the hello */
-        app_say("LINKED", lk.name[0] ? lk.name : "DEVICE");
+        app_say("LINK", "WAITING FOR APPROVAL");
         if (lk.name[0] && !text_same(set.link_name, lk.name, sizeof set.link_name - 1u)) {
             text_cpy(set.link_name, lk.name, sizeof set.link_name);
             changed();
