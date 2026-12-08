@@ -2254,6 +2254,30 @@ int app_sysex(const uint8_t *p, uint32_t n)
         demo_end();
     ui.idle_t = plat_ms();
     len = unpack7(p + 4, n - 4u > 600u ? 600u : n - 4u, u);
+    if (cmd == 16u) {                    /* IDENTITY: stable BLE address derived by fm1-base from this flash's factory UID.
+                                          * Same six bytes the BLE peripheral advertises; read-only over USB MIDI. */
+        const uint8_t *uid = plat_chip_uid();
+        uint32_t g = 0x9E3779B9u, h;
+        int id = plat_dev_id();
+        uint8_t v[8];
+        if (id < 0 || !uid) {
+            cu_reply(p[3], 5u, 0, 0u);     /* this hardware has no stable factory identity */
+            return 1;
+        }
+        h = (uint32_t)id;
+        for (i = 0; i < 16u; i++)
+            g = (g ^ uid[i]) * 2246822519u; /* must match fm1-base device/bt_own.c own_addr() */
+        v[0] = 1u;                         /* identity protocol version */
+        v[1] = 6u;                         /* address byte count */
+        v[2] = (uint8_t)h;
+        v[3] = (uint8_t)(h >> 8);
+        v[4] = (uint8_t)g;
+        v[5] = (uint8_t)(g >> 8);
+        v[6] = (uint8_t)(g >> 16);
+        v[7] = (uint8_t)((g >> 24) | 0xC0u);
+        cu_reply(p[3], 0u, v, sizeof v);
+        return 1;
+    }
     if (cmd == 15u) {                    /* GETSND (INFO version 10, docs/PRD_PACKS.md §3.5) {offset, count <= 256} ->
                                           * {offset, bytes}: the sound a pack carries, FXCH then SLCE as the user has
                                           * them (a take playing back: theirs, not the take's), any time */
