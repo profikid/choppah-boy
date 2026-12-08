@@ -1630,12 +1630,13 @@ static uint8_t foot_knob_state(uint32_t i, const char *value, int unavailable)
 }
 static uint16_t foot_knob_name_color(uint8_t state)
 {
-    return state == FOOT_ACTIVE ? C_GRAY : state == FOOT_BYPASS ? C_DIM :
-           state == FOOT_UNAVAILABLE || state == FOOT_OFF || state == FOOT_NONE ? C_DIM : C_GRAY;
+    return state == FOOT_ACTIVE ? C_GRAY : state == FOOT_BYPASS || state == FOOT_OFF || state == FOOT_NONE ? C_DIM :
+           state == FOOT_UNAVAILABLE ? C_AMB : C_GRAY;
 }
 static uint16_t foot_knob_value_color(uint8_t state)
 {
-    return state == FOOT_ACTIVE ? C_WHITE : C_DIM;
+    return state == FOOT_ACTIVE ? C_WHITE : state == FOOT_BYPASS ? C_GRAY :
+           state == FOOT_UNAVAILABLE ? C_AMB : C_DIM;
 }
 
 /* the foot: the pads, then the page and its knobs with their values */
@@ -1685,10 +1686,12 @@ static void draw_foot(const brk_status_t *st)
             continue;
         state = foot_knob_state(i, t, unavailable);
         nc = state == FOOT_ACTIVE && (ui.shown >= 0 || (ui.page == PG_ARP && arp_kind != AK_PAD)) ? C_HI :
-             (ui.page == PG_FX || ui.page == PG_ARP) ? (state == FOOT_ACTIVE ? C_HI : C_DIM) : foot_knob_name_color(state);
+             (ui.page == PG_FX || ui.page == PG_ARP) && state != FOOT_UNAVAILABLE ?
+             (state == FOOT_ACTIVE ? C_HI : foot_knob_name_color(state)) : foot_knob_name_color(state);
         vc = foot_knob_value_color(state);
         cv_text(4 + (int32_t)i * 60, 18, &FONT_T, name, nc);
-        cv_text(4 + (int32_t)i * 60, 30, &FONT_XS, t, vc);
+        cv_text(4 + (int32_t)i * 60, 30, &FONT_XS,
+                state == FOOT_UNAVAILABLE ? (ui.page == PG_TAP ? "EXT CLOCK" : "PACK ONLY") : t, vc);
     }
     cv_blit(0, 192);
 }
