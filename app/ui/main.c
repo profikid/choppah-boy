@@ -2255,13 +2255,13 @@ int app_sysex(const uint8_t *p, uint32_t n)
     ui.idle_t = plat_ms();
     len = unpack7(p + 4, n - 4u > 600u ? 600u : n - 4u, u);
     if (cmd == 10u && len == 1u && u[0] == 0x49u) { /* IDENTITY: stable BLE address derived by fm1-base from this flash's factory UID.
-                                          * Same six bytes the BLE peripheral advertises; read-only over USB MIDI. */
+                                          * Same six bytes the BLE peripheral advertises; read-only over USB or BLE MIDI. */
         const uint8_t *uid = plat_chip_uid();
         uint32_t g = 0x9E3779B9u, h = 2166136261u;
         uint8_t v[8], valid = uid != 0;
         if (valid) {
             for (i = 1u; i < 16u; i++) if (uid[i] != uid[0]) break;
-            if (i >= 16u) valid = 0u;     /* plat_uid_hash16: all-zero/all-FF factory IDs mean unavailable */
+            if (i >= 16u) valid = 0u;     /* plat_uid_hash16: all-equal factory ID bytes mean unavailable */
         }
         if (!valid) {
             cu_reply(p[3], 5u, 0, 0u);     /* this hardware has no stable factory identity */
