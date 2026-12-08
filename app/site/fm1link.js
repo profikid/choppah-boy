@@ -151,7 +151,7 @@ export class FM1Link {
     return dev;
   }
   /* the FM-1's stable Bluetooth peripheral address, also available over USB MIDI.
-     * Command 16 is additive and works independently of the INFO protocol version. */
+     * Command 10 + ASCII 'I' is additive and preserves the legacy STATUS command. */
   async identity() {
     const r = await this.must(10, [0x49], 1500);
     if (r.code === 5) throw new Error("this FM-1 has no stable hardware identity");
