@@ -153,7 +153,7 @@ export class FM1Link {
   /* the FM-1's stable Bluetooth peripheral address, also available over USB MIDI.
      * Command 16 is additive and works independently of the INFO protocol version. */
   async identity() {
-    const r = await this.must(16, [], 1500);
+    const r = await this.must(10, [], 1500);
     if (r.code === 5) throw new Error("this FM-1 has no stable hardware identity");
     if (r.code || r.data.length !== 8 || r.data[0] !== 1 || r.data[1] !== 6)
       throw new Error("the FM-1's hardware identity response is invalid");
