@@ -272,7 +272,7 @@ Purpose: edit what was recorded, at the appropriate level of detail.
 
 Levels: **SESSION → PATTERN → BAR → EVENT**. SELECT walks items; EDIT zooms in/out; SEL + SELECT changes lane focus.
 
-The knob map is level- and event-specific; see [PRD_TAKE_EDITOR.md](PRD_TAKE_EDITOR.md). That PRD is the detailed contract and must stay aligned with this system. Do not flatten the editor into one universal four-knob map. **Known discrepancy:** the PRD assigns MIDI OUT to SESSION K3, but the current `ed_turn()` maps SESSION K3 to no action. Resolve this explicitly; do not silently leave a labelled dead control.
+The knob map is level- and event-specific; see [PRD_TAKE_EDITOR.md](PRD_TAKE_EDITOR.md). SESSION K3 is intentionally unassigned in the current firmware. MIDI session playback output remains future scope in that PRD and must not be presented as a working control until implemented and tested. Do not flatten the editor into one universal four-knob map.
 
 ### 4.7 SEQ — pattern sequencer
 
@@ -333,7 +333,7 @@ The following registry is the current as-built baseline, not a claim that every 
 | GLOBAL / VOICES | LOOP VOICES | SHOT VOICES | LOOP HOLD | inactive | |
 | GLOBAL / SYSTEM | inactive | inactive | inactive | RESET ALL | K4 requires two-turn confirmation |
 | EDIT / SESSION REC | SOURCE | MODE | LANES | COUNT-IN | |
-| EDIT / SESSION | QUANT | NEXT | MIDI OUT (specified in the PRD; current `ed_turn()` ignores K3 — discrepancy to resolve) | TOOLS | K4 cycles tool; SEL + K4 executes |
+| EDIT / SESSION | QUANT | NEXT | inactive | TOOLS | K3 is intentionally unassigned; MIDI session output remains future scope |
 | EDIT / PATTERN | BARS | NEXT | QUANT | TOOLS | |
 | EDIT / BAR | SHIFT | SWING | DEL / COPY | PUNCH | SEL + K3 invokes bar tool |
 | EDIT / EVENT HIT | SLICE | NUDGE | LENGTH | VELOCITY | SEL changes nudge/delete/copy semantics |

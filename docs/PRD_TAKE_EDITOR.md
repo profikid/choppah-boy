@@ -63,9 +63,9 @@ Waveforms in one colour; only what changes is redrawn (selection, playhead, the 
 The take's patterns side by side, every lane over all of them. SELECT walks **REC** (the recording setup, §5.1),
 then **P1, P2, P3 …**; EDIT on REC opens its settings, on a pattern zooms into it.
 
-| K1 QUANT | K2 NEXT | K3 MIDI OUT | K4 TOOLS (SEL + K4 does it) |
+| K1 QUANT | K2 NEXT | K3 UNUSED | K4 TOOLS (SEL + K4 does it) |
 | --- | --- | --- | --- |
-| 0–100 % for the pattern framed, as it plays | What follows it: ITSELF, P1 … P16 | OFF · NOTES · NOTES + CC (§6.2) | COPY (into the next empty pattern, chained after) · CLEAR · NEW STATE (starts with how the FM-1 is set now) · THIN MOVES |
+| 0–100 % for the pattern framed, as it plays | What follows it: ITSELF, P1 … P16 | Reserved; no action is assigned in the current firmware | COPY (into the next empty pattern, chained after) · CLEAR · NEW STATE (starts with how the FM-1 is set now) · THIN MOVES |
 
 Info line: the pattern, its bars, what follows, ROOM (events used of 1,916).
 
@@ -135,7 +135,9 @@ The box also says how recording starts (PLAY, or MIDI Start while armed) and the
 
 SOURCE decides whether MIDI, the panel or both are recorded. GLO's MIDI channel applies.
 
-### 6.2 Out (a session playing back)
+### 6.2 Out (future scope — not implemented)
+
+The requirements below describe a possible future MIDI playback feature. They are not current firmware behavior and are not assigned to SESSION K3. Do not expose a MIDI OUT control until its implementation, routing, note lifecycle and acceptance tests are delivered.
 
 | ID | Requirement | P |
 | --- | --- | --- |
