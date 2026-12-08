@@ -503,13 +503,7 @@ static void link_value(int i, char *t)
     else
         text_cat(t, set.link_auto ? "ON" : "OFF");
 }
-static void link_turn(int i, int32_t d)
-{
-    if (i != 1 || d >= 0 || !plat_ble_linked()) return;
-    if (lk.peer == 2u) link_bye(lk.cen ? TO_BLE_DEV : TO_BLE_HOST);
-    plat_ble_disconnect(); lk.peer = lk.pending = 0u; lk.off = 1u;
-    app_say("LINK", "DISCONNECTED"); ui.redraw |= RG_BLOCKS;
-}
+static void link_turn(int i, int32_t d) { (void)i; (void)d; }
 static uint32_t link_input(uint32_t bdn)
 {
     uint32_t i, n; char nm[21];
@@ -525,7 +519,12 @@ static uint32_t link_input(uint32_t bdn)
         }
         return 0u;
     }
-    if (!(bdn & (1u << B_SEL)) || link_up()) return 0u;
+    if (!(bdn & (1u << B_SEL))) return 0u;
+    if (link_up()) {
+        link_bye(lk.cen ? TO_BLE_DEV : TO_BLE_HOST);
+        plat_ble_disconnect(); lk.peer = lk.pending = 0u; lk.off = 1u;
+        app_say("LINK", "DISCONNECTED"); ui.redraw |= RG_BLOCKS; return 1u << B_SEL;
+    }
     if (set.ble_off) { app_warn("LINK", "BLUETOOTH IS OFF"); return 1u << B_SEL; }
     if (plat_ble_linked()) { app_warn("LINK", "BLUETOOTH IS IN USE"); return 1u << B_SEL; }
     n = link_found();
@@ -937,7 +936,7 @@ static void glo_link(int32_t y)
         cv_frame(18, y + 5, 204, 42, C_HI); cv_rect(24, y + 12, 8, 8, C_HI);
         cv_text(40, y + 10, &FONT_B, "LINKED", C_HI);
         cv_text(40, y + 29, &FONT_T, lk.name[0] ? lk.name : "CHOPPAH", C_WHITE);
-        cv_text(120 - text_w(&FONT_T, "TWO DEVICES CONNECTED") / 2, y + 62, &FONT_T, "TWO DEVICES CONNECTED", C_DIM); return;
+        cv_text(120 - text_w(&FONT_T, "SEL TO UNLINK") / 2, y + 62, &FONT_T, "SEL TO UNLINK", C_DIM); return;
     }
     if (conn) {
         cv_text(120 - text_w(&FONT_B, "CONNECTING") / 2, y + 12, &FONT_B, "CONNECTING", C_WHITE);
