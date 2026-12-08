@@ -328,7 +328,7 @@ The following registry is the current as-built baseline, not a claim that every 
 | MIXER / GROOVE | SWING | inactive | inactive | inactive | K1 only |
 | GLOBAL / MIDI | CLOCK IN | CLOCK OUT | BLUETOOTH | MIDI TO | CLOCK IN: OFF / FOLLOW / FOLLOW X2 (M-008) |
 | GLOBAL / CHANNEL | MIDI CHANNEL | NOTES OUT | CC OUT | PROGRAM CHANGE OUT | |
-| GLOBAL / LINK | DEVICE | LINK / DISCONNECT | ROLE | AUTO | |
+| GLOBAL / LINK | — | — | — | — | Button-driven: SEL starts / disconnects; incoming request uses SEL to approve or HOME to decline |
 | GLOBAL / PITCH | PITCH MODE | GRAIN | SNAP | inactive | |
 | GLOBAL / VOICES | LOOP VOICES | SHOT VOICES | LOOP HOLD | inactive | |
 | GLOBAL / SYSTEM | inactive | inactive | inactive | RESET ALL | K4 requires two-turn confirmation |
