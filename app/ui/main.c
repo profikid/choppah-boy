@@ -40,6 +40,8 @@ static void tap_knob(int k, int32_t d)   /* TAP: K1 the tempo, K2 finer, K3 half
     ui.redraw |= RG_BLOCKS;
 }
 
+static void knob_value(int i, char *t); /* used by HOME voice feedback before its renderer definition */
+
 static void knob_turn(int k, int32_t d)
 {
     brk_fx_t *f = &set.fx;
