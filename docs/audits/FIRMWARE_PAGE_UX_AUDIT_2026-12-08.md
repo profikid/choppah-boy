@@ -64,7 +64,7 @@ This is a source-backed audit of the actual firmware screens and their input/ren
 ### ARP — pad performance and PACK
 **Purpose:** black-key effect/loop/shot performance plus a separate pack configuration accordion; white keys remain slices.  
 **Findings:** effect pads already use MAIN/MORE/MOD. Pack editor loop/shot items already have parts. Directly selected loop/shot views do not persistently show MAIN + MORE together, so the extra bank is not discoverable until cycling. OFF values (AUTO, CHOKE, CHROMA, DECAY) lack consistent footer styling.  
-**Implemented (P2):** the PACK header crumb now identifies section, selected item and parameter bank; section-specific hints describe the next navigation action and available banks. The earlier MAIN + MORE direct loop/shot tabs are in place. Keep empty pad positions blank; dim only affected OFF controls and keep re-enable knobs editable. Preserve chromatic shot MAIN as ATTACK/DECAY/SUSTAIN/RELEASE.  
+**Resolved on current main:** the PACK header crumb identifies section, selected item and parameter bank; section-specific hints describe the next navigation action and available banks. Loop/shot MAIN + MORE tabs are persistent. The shared footer dims exact OFF values while keeping re-enable knobs editable. The selected layer body now also shows loop AUTO ON/OFF and shot CHROMA ON/OFF (or DECAY OFF when decay is disabled). Preserve chromatic shot MAIN as ATTACK/DECAY/SUSTAIN/RELEASE.  
 **Sources:** `app/ui/arp.c:arp_next_part/ly_knob_name/ly_value/ly_turn/pk_parts/pk_body/pk_open/draw_pack/draw_layer`; `app/ui/main.c:foot_knob/draw_foot`; `app/ui/fx.c:draw_xview`.
 
 ### Held black-key pads
