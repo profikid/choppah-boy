@@ -435,7 +435,7 @@ static void link_poll(void)
     if (st == BLE_DEV_READY && lk.cen && lk.peer == 1u) {  /* our hello, until it's answered */
         if (now - lk.hello_t0 > LK_HELLO_WAIT) {
             lk.peer = 0u;
-            if (lk.asked == 2u || (lk.here && !lk.asked && !set.link_auto)) {
+            if (lk.asked || (lk.here && !set.link_auto)) {
                 link_skip(lk.name);      /* (found by the page: an FM-1 that isn't a CHOPPAH on LINK) */
                 plat_ble_disconnect();
                 link_turn_adv(LK_ADV_MS);
@@ -471,7 +471,8 @@ static void link_poll(void)
 }
 static int link_up(void)                 /* linked to another (as the one that connected, or connected to by one) */
 {
-    return plat_ble_device() == BLE_DEV_READY || (lk.peer == 2u && !lk.cen && plat_ble_linked());
+    return (plat_ble_device() == BLE_DEV_READY && lk.peer == 2u && lk.cen) ||
+           (lk.peer == 2u && !lk.cen && plat_ble_linked());
 }
 static void link_value(int i, char *t)
 {
@@ -910,7 +911,8 @@ static void glo_chan(int32_t y)
  * connecting; dots: looking), what the page is doing; while it isn't linked, the devices heard (K1's framed) */
 static void glo_link(int32_t y)
 {
-    int st = plat_ble_device(), up = link_up(), conn = st == BLE_DEV_CONNECTING || st == BLE_DEV_SEARCHING;
+    int st = plat_ble_device(), up = link_up(), conn = st == BLE_DEV_CONNECTING || st == BLE_DEV_SEARCHING ||
+            (st == BLE_DEV_READY && lk.peer != 2u);
     uint32_t n = link_found(), now = plat_ms(); char other[24] = "";
     if (lk.pending) {
         cv_frame(18, y + 5, 204, 42, C_HI);
@@ -939,9 +941,12 @@ static void glo_link(int32_t y)
         cv_text(42, y + 11, &FONT_B, other, C_WHITE); cv_text(42, y + 29, &FONT_T, "CHOPPAH NEARBY", C_DIM);
         cv_text(120 - text_w(&FONT_T, "PRESS SEL TO LINK") / 2, y + 63, &FONT_T, "PRESS SEL TO LINK", C_HI);
     } else {
-        cv_text(120 - text_w(&FONT_B, "LOOKING FOR CHOPPAHS") / 2, y + 17, &FONT_B, "LOOKING FOR CHOPPAHS", C_WHITE);
+        int found_none = now - lk.here_t > 5000u;
+        const char *headline = found_none ? "NO CHOPPAHS FOUND" : "LOOKING FOR CHOPPAHS";
+        cv_text(120 - text_w(&FONT_B, headline) / 2, y + 17, &FONT_B, headline, C_WHITE);
         for (int32_t x = 72; x < 168; x += 8) cv_rect(x, y + 43, 3, 3, (uint32_t)(x / 8) == now / 140u % 12u ? C_HI : C_LINE);
-        cv_text(120 - text_w(&FONT_T, "KEEP LINK OPEN ON BOTH") / 2, y + 67, &FONT_T, "KEEP LINK OPEN ON BOTH", C_DIM);
+        const char *hint = found_none ? "SEL TO TRY AGAIN" : "KEEP LINK OPEN ON BOTH";
+        cv_text(120 - text_w(&FONT_T, hint) / 2, y + 67, &FONT_T, hint, found_none ? C_HI : C_DIM);
     }
 }
 
