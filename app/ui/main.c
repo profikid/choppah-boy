@@ -2254,7 +2254,7 @@ int app_sysex(const uint8_t *p, uint32_t n)
         demo_end();
     ui.idle_t = plat_ms();
     len = unpack7(p + 4, n - 4u > 600u ? 600u : n - 4u, u);
-    if (cmd == 16u) {                    /* IDENTITY: stable BLE address derived by fm1-base from this flash's factory UID.
+    if (cmd == 10u) {                    /* IDENTITY: stable BLE address derived by fm1-base from this flash's factory UID.
                                           * Same six bytes the BLE peripheral advertises; read-only over USB MIDI. */
         const uint8_t *uid = plat_chip_uid();
         uint32_t g = 0x9E3779B9u, h;
@@ -2552,7 +2552,7 @@ int app_link_sysex(const uint8_t *p, uint32_t n, uint32_t from)
         if (unpack7(p + 4u, n - 4u, sysex_buf) < 8u || rd32(sysex_buf + 4u) > 128u)
             return 1;                 /* keep one reply below the BLE MIDI queue limit */
     }
-    if (cmd != 1u && cmd != 5u && cmd != 7u && cmd != 9u && cmd != 15u)
+    if (cmd != 1u && cmd != 5u && cmd != 7u && cmd != 9u && cmd != 10u && cmd != 15u)
         return 1;
     cu_reply_to = from;
     handled = app_sysex(p, n);
