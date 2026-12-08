@@ -1252,8 +1252,14 @@ static void knob_value(int i, char *t)  /* the page's knob i (0..3), as shown un
         }
     } else if (ui.page == PG_GEN) {
         float v = i == 0 ? set.gen.complexity : i == 1 ? set.gen.anchor : i == 2 ? set.gen.roll : set.gen.fill;
-        int_text((int32_t)(v * 100.0f), t);
-        text_cat(t, "%");
+        /* ROLL and FILL at zero are inactive. Report OFF so the shared footer dims their label and value
+         * together, while leaving the knobs editable to re-enable them. COMPLEXITY and ANCHOR have no OFF state. */
+        if (i >= 2 && v < 0.005f)
+            text_cat(t, "OFF");
+        else {
+            int_text((int32_t)(v * 100.0f), t);
+            text_cat(t, "%");
+        }
     } else
         fx_value(fxk(), i, t);
 }
