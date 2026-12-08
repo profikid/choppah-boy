@@ -301,8 +301,9 @@ static void link_msg(void)               /* a whole SysEx from a link: F0 .. F7 
     if (to == TO_BLE_HOST) {
         if (lk.peer == 2u && !lk.cen) { link_hello(1u, TO_BLE_HOST); return; }
         lk.cen = 0u; lk.my_age = (uint16_t)link_age(); link_hex(id, lk.name);
+        if (!lk.pending) lk.pending_t = plat_ms();
         lk.pending = 1u; lk.pending_age = (uint16_t)age; lk.pending_id = (uint16_t)id;
-        lk.pending_fl = (uint8_t)fl; lk.pending_t = plat_ms();
+        lk.pending_fl = (uint8_t)fl;
         app_say("LINK REQUEST", "PRESS SEL TO APPROVE");
         ui.page = PG_GLOBAL; ui.gpage = GP_LINK; ui.redraw |= RG_ALL;
         return;
