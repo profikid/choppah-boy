@@ -112,6 +112,16 @@ static uint32_t link_found(void)         /* the devices the scan heard */
         n++;
     return n;
 }
+static int link_has_choppah(void)
+{
+    uint32_t i, n = link_found(); char nm[21];
+    for (i = 0; i < n; i++) {
+        nm[0] = 0;
+        if (plat_ble_found((int)i, nm, 0) && text_same(nm, "FM-1 ", 5u) && nm[5])
+            return 1;
+    }
+    return 0;
+}
 static uint32_t link_role(void)
 {
     if (set.clk_in)
@@ -379,14 +389,16 @@ static void link_poll(void)
         lk.skip[0][0] = lk.skip[1][0] = lk.skip[2][0] = lk.skip[3][0] = 0;
         lk.ph_scan = 1u;
         lk.ph_t = now;
-        lk.ph_len = 600u + link_rand(800u);
+        lk.ph_len = LK_SCAN_MS;
     }
     lk.here = (uint8_t)here;
     if (!ready || busy) {                /* (no turns while linked, connecting or the radio not up: a scan soon
                                           * after) */
         link_turn_adv(busy ? 300u + link_rand(1200u) : 200u);
         want = 0;
-    } else if (here || aut) {
+    } else if (here && link_has_choppah())
+        want = 1;                        /* keep the found Choppah visible until Link is pressed */
+    else if (here || aut) {
         if (now - lk.ph_t >= lk.ph_len) {
             lk.ph_scan = (uint8_t)!lk.ph_scan;
             lk.ph_t = now;
@@ -934,7 +946,9 @@ static void glo_link(int32_t y)
     if (conn) {
         cv_text(120 - text_w(&FONT_B, "CONNECTING") / 2, y + 12, &FONT_B, "CONNECTING", C_WHITE);
         cv_text(120 - text_w(&FONT_T, lk.name) / 2, y + 34, &FONT_T, lk.name, C_GRAY);
-        for (int32_t x = 70; x < 170; x += 10) cv_rect(x, y + 58, 5, 3, (uint32_t)(x / 10) == now / 120u % 10u ? C_HI : C_LINE); return;
+        for (int32_t x = 70; x < 170; x += 10)
+            cv_rect(x, y + 58, 5, 3, (uint32_t)(x / 10) == now / 120u % 10u ? C_HI : C_LINE);
+        return;
     }
     for (uint32_t i = 0; i < n; i++) {
         if (plat_ble_found((int)i, other, 0) && text_same(other, "FM-1 ", 5u) && other[5]) break;
