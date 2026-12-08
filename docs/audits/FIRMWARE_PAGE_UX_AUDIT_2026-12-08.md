@@ -75,8 +75,7 @@ This is a source-backed audit of the actual firmware screens and their input/ren
 
 ### GLOBAL
 **Purpose:** system accordion: CONNECT (MIDI/CHANNEL/LINK), PLAY (PITCH/VOICES), SYSTEM.  
-**Findings:** body dims several disabled states, but footer values remain white. Unused K4 on PITCH/VOICES is correctly blank.  
-**Improvements:** unify body/footer OFF styling without dimming unrelated controls; clarify link peer/role and MIDI clock source; retain RESET ALL confirmation.  
+**Resolved in the current source:** LINK body states are explicit for request/approval, linked, connecting, nearby and no-device-found; K1–K4 are intentionally absent because LINK is button-driven. CHANNEL's disabled MIDI outputs are outlined/dimmed, PITCH's SNAP OFF is dimmed, and VOICES distinguishes active counts from unused capacity with outlines. The shared footer dims explicit OFF/NONE values. Keep MIDI clock source explicit and RESET ALL confirmation.  
 **Sources:** `app/ui/global.c:global_value/global_turn/glo_midi/glo_chan/glo_link/glo_pitch/glo_voices/glo_system`; `app/ui/main.c:foot_knob/draw_foot`.
 
 ### EDIT — SESSION / PATTERN / BAR / EVENT
