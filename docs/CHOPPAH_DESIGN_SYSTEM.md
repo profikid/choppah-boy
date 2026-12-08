@@ -261,10 +261,12 @@ Accordion: **CONNECT (MIDI / CHANNEL / LINK) → PLAY (PITCH / VOICES) → SYSTE
 |---|---|---|---|---|
 | MIDI | CLOCK IN | CLOCK OUT | BLUETOOTH | MIDI TO |
 | CHANNEL | MIDI CHANNEL | NOTES OUT | CC OUT | PROGRAM CHANGE OUT |
-| LINK | DEVICE | LINK / DISCONNECT | ROLE | AUTO |
+| LINK | — | — | — | — | Button-driven: SEL starts / disconnects; incoming request uses SEL to approve or HOME to decline |
 | PITCH | PITCH MODE (KEEP LENGTH / SPEED) | GRAIN | SNAP | inactive |
 | VOICES | LOOP VOICES | SHOT VOICES | LOOP HOLD | inactive |
 | SYSTEM | inactive | inactive | inactive | RESET ALL confirmation |
+
+LINK has no K1–K4 actions. Discovery does not auto-connect; the sender selects a nearby CHOPPAH with SEL, the receiver explicitly approves with SEL or declines with HOME, and either side disconnects with SEL. The body shows request, connecting, linked, nearby and no-device-found states. The Bluetooth radio supports one peer at a time.
 
 ### 4.6 EDIT — session editor
 
