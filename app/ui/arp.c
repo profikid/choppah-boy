@@ -1289,6 +1289,18 @@ static void draw_layer(void)
         cv_text(4, 18, &FONT_XS, "NOTHING ON THIS KEY", C_DIM);
     cv_text(4, 36, &FONT_XS, arp_kind == AK_SHOT && set.transition_fill == arp_si ? "BREAK FILL SELECTED" :
             "WHITE KEYS: THE SLICES", C_DIM);
+    /* Keep the selected layer's OFF/ON state visible in the body as well as in the knob footer. */
+    if (arp_kind == AK_LOOP) {
+        const ly_lset_t *l = &mq.lset[arp_li % BRK_LY_LOOPS];
+        const char *state = l->au ? "AUTO ON" : "AUTO OFF";
+        cv_text(236 - text_w(&FONT_XS, state), 36, &FONT_XS, state, l->au ? C_HI : C_DIM);
+    } else if (arp_kind == AK_SHOT) {
+        const ly_sset_t *h = &mq.sset[arp_si % BRK_LY_SHOTS];
+        const ly_shex_t *x = &ly_shex[arp_si % BRK_LY_SHOTS];
+        const char *state = x->chromatic ? "CHROMA ON" : !h->decay ? "DECAY OFF" : "CHROMA OFF";
+        uint16_t color = x->chromatic ? C_HI : C_DIM;
+        cv_text(236 - text_w(&FONT_XS, state), 36, &FONT_XS, state, color);
+    }
     cv_blit(0, 140u);
 }
 static const char *pfx_short(uint32_t i) /* the foot's label: the key's effect in three letters (FILTER its mode) */
