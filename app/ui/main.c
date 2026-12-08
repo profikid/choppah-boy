@@ -2257,16 +2257,22 @@ int app_sysex(const uint8_t *p, uint32_t n)
     if (cmd == 10u && len == 1u && u[0] == 0x49u) { /* IDENTITY: stable BLE address derived by fm1-base from this flash's factory UID.
                                           * Same six bytes the BLE peripheral advertises; read-only over USB MIDI. */
         const uint8_t *uid = plat_chip_uid();
-        uint32_t g = 0x9E3779B9u, h;
-        int id = plat_dev_id();
-        uint8_t v[8];
-        if (id < 0 || !uid) {
+        uint32_t g = 0x9E3779B9u, h = 2166136261u;
+        uint8_t v[8], valid = uid != 0;
+        if (valid) {
+            for (i = 1u; i < 16u; i++) if (uid[i] != uid[0]) break;
+            if (i >= 16u) valid = 0u;     /* plat_uid_hash16: all-zero/all-FF factory IDs mean unavailable */
+        }
+        if (!valid) {
             cu_reply(p[3], 5u, 0, 0u);     /* this hardware has no stable factory identity */
             return 1;
         }
-        h = (uint32_t)id;
-        for (i = 0; i < 16u; i++)
-            g = (g ^ uid[i]) * 2246822519u; /* must match fm1-base device/bt_own.c own_addr() */
+        for (i = 0; i < 16u; i++) {
+            h = (h ^ uid[i]) * 16777619u; /* fm1-base plat_uid_hash16: FNV-1a */
+            g = (g ^ uid[i]) * 2246822519u; /* fm1-base device/bt_own.c own_addr() */
+        }
+        h ^= h >> 16;
+        h &= 0xFFFFu;
         v[0] = 1u;                         /* identity protocol version */
         v[1] = 6u;                         /* address byte count */
         v[2] = (uint8_t)h;
