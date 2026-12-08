@@ -298,6 +298,7 @@ static void link_msg(void)               /* a whole SysEx from a link: F0 .. F7 
     uint32_t age = (uint32_t)b[5] << 7 | b[6], id = (uint32_t)b[7] << 12 | (uint32_t)b[8] << 8 | (uint32_t)b[9] << 4 | b[10];
     uint32_t fl = b[11];
     if (to == TO_BLE_HOST) {
+        if (!(fl & LKF_HERE)) { link_bye(TO_BLE_HOST); plat_ble_disconnect(); return; }
         if (lk.peer == 2u && !lk.cen) { link_hello(1u, TO_BLE_HOST); return; }
         lk.cen = 0u; lk.my_age = (uint16_t)link_age(); link_hex(id, lk.name);
         if (!lk.pending) lk.pending_t = plat_ms();
@@ -517,6 +518,8 @@ static uint32_t link_input(uint32_t bdn)
         return 0u;
     }
     if (!(bdn & (1u << B_SEL)) || link_up()) return 0u;
+    if (set.ble_off) { app_warn("LINK", "BLUETOOTH IS OFF"); return 1u << B_SEL; }
+    if (plat_ble_linked()) { app_warn("LINK", "BLUETOOTH IS IN USE"); return 1u << B_SEL; }
     n = link_found();
     for (i = 0; i < n; i++) {
         nm[0] = 0;
