@@ -297,6 +297,7 @@ static void link_msg(void)               /* a whole SysEx from a link: F0 .. F7 
         return;
     if (b[4] == LK_BYE) {                /* the other let go */
         lk.off = 1u;
+        lk.pending = 0u;
         lk.peer = 0u;
         plat_ble_disconnect();
         app_say("LINK", "THE OTHER LET GO");
@@ -431,8 +432,8 @@ static void link_poll(void)
         lk.hello_t = now - LK_HELLO_MS;
         ui.redraw |= RG_BLOCKS;
     } else if (st != BLE_DEV_READY && lk.was == BLE_DEV_READY) {
-        app_warn("LINK LOST", set.link_auto && !lk.off ? "NOT HEARD, LINKING AGAIN" : here && !lk.off
-                 ? "NOT HEARD, LOOKING AGAIN" : "NOT HEARD, K2 LINKS AGAIN");
+        if (!lk.off)
+            app_warn("LINK LOST", here ? "NOT HEARD, LOOKING AGAIN" : "NOT HEARD");
         if (lk.cen)
             lk.peer = 0u;
         ui.redraw |= RG_BLOCKS;
@@ -460,7 +461,8 @@ static void link_poll(void)
         lk.asked = 0u;
     if (!hosted && lk.hosted && !lk.cen && (lk.peer || lk.pending)) {
         lk.peer = 0u; lk.pending = 0u;
-        app_warn("LINK LOST", here && !lk.off ? "NOT HEARD, LOOKING AGAIN" : "NOT HEARD");
+        if (!lk.off)
+            app_warn("LINK LOST", here ? "NOT HEARD, LOOKING AGAIN" : "NOT HEARD");
         ui.redraw |= RG_BLOCKS;
     }
     if (hosted != (int)lk.hosted)
