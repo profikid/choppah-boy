@@ -209,6 +209,7 @@ Parts: **PERFORM → SPLIT (MAIN / B) → GENERATOR → LOOP**.
 - PERFORM is the default playable view.
 - SPLIT presents two breaks as a performance relationship, not as a separate instrument. Each half identifies its current LIVE / SOLO / MUTED / OFF state; a break change waiting for the bar line is explicitly marked NEXT BAR.
 - GENERATOR rearranges the currently loaded break while retaining the break as the sound source.
+- GENERATOR K3 ROLL and K4 FILL report OFF at zero and remain editable so they can be re-enabled; K1 COMPLEXITY and K2 ANCHOR remain ordinary numeric controls at zero. Do not dim the whole page or treat zero as unavailable.
 - LOOP exposes the pack break's own loop window.
 - SELECT walks the parts and their sub-items; HOME advances parts.
 - A held slice or pad view has priority over the background page.
