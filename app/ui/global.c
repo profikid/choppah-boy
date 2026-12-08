@@ -605,7 +605,7 @@ static void global_value(int i, char *t)
             text_cat(t, SNAP_SHORT[snap_index()]);
         return;
     }
-    text_cat(t, i == 0 ? (set.clk_in ? "FOLLOW" : "OFF") : i == 1 ? (set.clk_out ? "ON" : "OFF")
+    text_cat(t, i == 0 ? (!set.clk_in ? "OFF" : set.clk_x2 ? "FOLLOW X2" : "FOLLOW") : i == 1 ? (set.clk_out ? "ON" : "OFF")
                 : i == 2 ? (set.ble_off ? "OFF" : "ON") : MIDI_TO_NAME[set.midi_to % 3u]);
 }
 
@@ -676,8 +676,11 @@ static void global_turn(int i, int32_t d)
         changed();
         return;
     }
-    if (i == 0) {
-        set.clk_in = d > 0;
+    if (i == 0) {                        /* OFF, FOLLOW, FOLLOW X2 (PRD M-008: x2 on the next tempo learnt) */
+        int32_t at = clamp((set.clk_in ? 1 + (int32_t)set.clk_x2 : 0) + (d > 0 ? 1 : -1), 0, 2);
+        if (at)
+            set.clk_x2 = at == 2;
+        set.clk_in = at > 0;
         if (!set.clk_in) {               /* the tempo is the knob's again */
             ext.i = ext.n = 0u;
             ext.run = 0u;
@@ -855,6 +858,7 @@ static void glo_midi(const brk_status_t *st, int32_t y)
     else {                               /* (TAP shows EXT while an outside clock leads) */
         text_cat(t, "FROM ");
         text_cat(t, ext.port % NPORTS == PORT_BLE ? "BT" : ext.port % NPORTS == PORT_TRS ? "TRS" : "USB");
+        text_cat(t, set.clk_x2 ? " X2" : "");
     }
     cv_text(68, y + 54, &FONT_T, t, ext_active() ? C_HI : set.clk_in ? C_WHITE : C_DIM);
     glo_beats(202, y + 58, st, ext_active());
