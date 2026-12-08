@@ -303,7 +303,8 @@ static void link_msg(void)               /* a whole SysEx from a link: F0 .. F7 
         lk.cen = 0u; lk.my_age = (uint16_t)link_age(); link_hex(id, lk.name);
         lk.pending = 1u; lk.pending_age = (uint16_t)age; lk.pending_id = (uint16_t)id;
         lk.pending_fl = (uint8_t)fl; lk.pending_t = plat_ms();
-        app_say("LINK REQUEST", "PRESS SEL TO APPROVE"); ui.redraw |= RG_BLOCKS;
+        app_say("LINK REQUEST", "PRESS SEL TO APPROVE");
+        ui.page = PG_GLOBAL; ui.gpage = GP_LINK; ui.redraw |= RG_ALL;
         return;
     }
     if (!(fl & LKF_REPLY)) {             /* (we connected, but it said hello first: answer) */
@@ -369,7 +370,7 @@ static void link_poll(void)
     int st = plat_ble_device(), ready = !set.ble_off && plat_ble_state() == BLE_READY;
     int here = ui.page == PG_GLOBAL && ui.gpage == GP_LINK, hosted = plat_ble_linked();
     int busy = st == BLE_DEV_READY || st == BLE_DEV_CONNECTING || st == BLE_DEV_SEARCHING || hosted;
-    int aut = set.link_auto && set.link_name[0] && !lk.off && !here;
+    int aut = 0;                       /* LINK is explicit; never reconnect without a fresh user action */
     int want;
     if (here && !lk.here) {              /* the page opened: linking by itself again, a scan first */
         lk.here_t = now;
