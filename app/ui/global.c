@@ -424,10 +424,6 @@ static void link_poll(void)
     }
     if (st == BLE_DEV_READY && lk.was != BLE_DEV_READY) {   /* linked: said, remembered (AUTO's name), the hello */
         app_say("LINK", "WAITING FOR APPROVAL");
-        if (lk.name[0] && !text_same(set.link_name, lk.name, sizeof set.link_name - 1u)) {
-            text_cpy(set.link_name, lk.name, sizeof set.link_name);
-            changed();
-        }
         lk.peer = 1u;
         lk.cen = 1u;
         lk.my_age = (uint16_t)link_age();
