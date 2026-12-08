@@ -7,10 +7,10 @@ test("USB MIDI identity returns the conventional BLE address", async () => {
   const output = {
     id: "fm1-out", state: "connected",
     send(packet) {
-      assert.equal(packet[4], 16);
+      assert.equal(packet[4], 10);
       const data = Uint8Array.from([1, 6, 0x66, 0x55, 0x44, 0x33, 0x22, 0xC1]);
       queueMicrotask(() => input.onmidimessage({
-        data: Uint8Array.from([0xF0, 0x7D, 0x43, 0x48, 0x50, 0, ...pack7(data), 0xF7])
+        data: Uint8Array.from([0xF0, 0x7D, 0x43, 0x48, 0x4A, 0, ...pack7(data), 0xF7])
       }));
     }
   };
@@ -27,7 +27,7 @@ test("USB MIDI identity rejects unsupported hardware identity", async () => {
   const output = {
     id: "fm1-out", state: "connected",
     send() { queueMicrotask(() => input.onmidimessage({
-      data: Uint8Array.from([0xF0, 0x7D, 0x43, 0x48, 0x50, 5, 0xF7])
+      data: Uint8Array.from([0xF0, 0x7D, 0x43, 0x48, 0x4A, 5, 0xF7])
     })); }
   };
   const midi = { inputs: new Map([["in", input]]), outputs: new Map([["out", output]]) };
