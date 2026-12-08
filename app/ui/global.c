@@ -440,7 +440,7 @@ static void link_poll(void)
     } else if (st != lk.was)
         ui.redraw |= RG_BLOCKS;
     if (lk.pending && now - lk.pending_t > LK_HELLO_WAIT) {
-        link_bye(TO_BLE_HOST); plat_ble_disconnect(); lk.pending = 0u; lk.name[0] = 0;
+        link_bye(TO_BLE_HOST); plat_ble_disconnect(); lk.pending = 0u; lk.off = 1u; lk.name[0] = 0;
         app_say("LINK", "REQUEST TIMED OUT"); ui.redraw |= RG_BLOCKS;
     }
     if (st == BLE_DEV_READY && lk.cen && lk.peer == 1u) {  /* our hello, until it's answered */
@@ -516,7 +516,7 @@ static uint32_t link_input(uint32_t bdn)
             app_say("LINKED", lk.name); ui.redraw |= RG_BLOCKS; return 1u << B_SEL;
         }
         if (bdn & (1u << B_HOME)) {
-            link_bye(TO_BLE_HOST); plat_ble_disconnect(); lk.pending = 0u; lk.name[0] = 0;
+            link_bye(TO_BLE_HOST); plat_ble_disconnect(); lk.pending = 0u; lk.off = 1u; lk.name[0] = 0;
             app_say("LINK", "DECLINED"); ui.redraw |= RG_BLOCKS; return 1u << B_HOME;
         }
         return 0u;
