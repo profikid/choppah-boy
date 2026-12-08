@@ -12,26 +12,15 @@ enum { GP_MIDI, GP_PITCH, GP_CHAN, GP_VOICES, GP_SYS, GP_LINK };
 static const char *const MO_NAME[3] = {"NOTES", "CC", "PC"};
 /* the GLOBAL page's knobs: clock in, clock out, Bluetooth, where MIDI goes */
 static const char *const MIDI_TO_NAME[3] = {"USB+BT", "USB", "BT"};
-/* GLOBAL's LINK (7 Dec 2026): another CHOPPAH, or any Bluetooth MIDI device, linked over Bluetooth: the FM-1 connects
- * to it as the central (fm1-base's central, ble_central = 3: no pairing), MIDI both ways (TO_BLE goes to both).
- * The radio holds one thing at a time (bt/ble/ble_ll.c: advertising, scanning, initiating or one link), so an FM-1 that
- * scans can't be found. Two CHOPPAHs both on this page used to scan the whole time, neither advertising: they never
- * met, and a name heard just before the other began to scan was connected to forever (initiating has no timeout of its
- * own). Since 7 Dec 2026 the page links by itself (Laurens: "all automatic the moment you are on the page"):
- *   - the radio takes turns, a short scan (`LK_SCAN_MS`) then advertising for a random while (`LK_ADV_MS` + up to
- *     `LK_ADV_RND`), so two on the page hear each other within a few turns;
- *   - a scan that hears another FM-1 ("FM-1 XXXX", fm1-base's name) connects to it at once; a connect not up in
- *     `LK_CONN_MS` (plus a random bit, so two that connect to each other don't both give up together) is let go and the
- *     radio advertises a while before it scans again;
- *   - linked, the two say hello over the link (a SysEx of their own, `link_hello`: how long each has been on the page,
- *     its id, the flags) and agree who leads: **the one on the page first** (more than a second apart; else the
- *     higher id): LEAD (its clock and notes out), the other FOLLOW (the clock in). An FM-1 that answers off its LINK
- *     page is let go (no stranger's FM-1 is taken over); one that doesn't answer at all isn't a CHOPPAH on LINK.
- *   - the FM-1 that was connected to (the peripheral) learns the other's name from the hello and shows the link too;
- *     its K2 left asks the other to let go (`LK_BYE`).
- * K1 picks a device by hand (the scan stays on while you pick), K2 links / lets go, K3 the ROLE, K4 AUTO (link again
- * to the last one at power-on and when the link goes, off this page too). A chain of three or four needs links the
- * radio can't hold at once; FOLLOW still passes the clock on to its USB (clock_dest never sends back to ext.from). */
+/* GLOBAL's LINK (8 Dec 2026): explicit one-to-one CHOPPAH pairing over the existing BLE-MIDI link.
+ * Discovery alternates scan and advertising while this page is open; it never connects automatically.
+ * The sender chooses a discovered FM-1 with SEL. The receiver is moved to an incoming-request screen and
+ * must approve with SEL (HOME declines). The sender waits for that approval; both sides then agree lead/follow
+ * from time on the LINK page and device ID. There is no manual role or AUTO-reconnect control and no multi-device
+ * chain. A generic Bluetooth MIDI device is not offered as a CHOPPAH. A computer's existing Bluetooth MIDI
+ * connection occupies the radio and prevents LINK. The receiver's later bank-2 replacement approval is separate.
+ * The radio still holds one connection at a time (bt/ble/ble_ll.c). See tests/scenarios/link.txt and
+ * tests/scenarios/link_auto.txt; physical two-device approval/disconnect remains a hardware acceptance check. */
 enum { LR_OFF, LR_LEAD, LR_FOLLOW, LR_OWN };
 static const char *const LINK_ROLE[4] = {"OFF", "LEAD", "FOLLOW", "YOUR OWN"};
 #define LK_SCAN_MS 1200u                 /* a turn's scan on the page */
