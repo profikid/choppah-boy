@@ -1279,7 +1279,7 @@ static int32_t crumb_sep(int32_t x)
 }
 /* the pages' buttons as printed, SEQ's lanes (GLOBAL's parts: GPART, ui/global.c): for the tabs and the header (page_say) */
 static const char *const BTN[NPAGES] = {"HOME", "HOME", "FX", "GLO", "EDIT", "LFO", "SEQ", "HOME", "ENV", "ARP", "HOME"};
-static const char *const SEQL[NSEQL] = {"1-16", "17-32", "KICK", "SNARE", "HAT", "TAKE"};
+static const char *const SEQL[NSEQL] = {"1-16", "17-32", "KICK", "SNARE", "HAT", ""}; /* SL_SHOTS: sentinel */
 static void draw_tabs(void)
 {
     uint32_t i;
