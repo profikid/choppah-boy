@@ -23,9 +23,9 @@ static const char *const MIDI_TO_NAME[3] = {"USB+BT", "USB", "BT"};
  * tests/scenarios/link_auto.txt; physical two-device approval/disconnect remains a hardware acceptance check. */
 enum { LR_OFF, LR_LEAD, LR_FOLLOW, LR_OWN };
 static const char *const LINK_ROLE[4] = {"OFF", "LEAD", "FOLLOW", "YOUR OWN"};
-#define LK_SCAN_MS 1200u                 /* a turn's scan on the page */
-#define LK_ADV_MS 1500u                  /* a turn's advertising on the page, at least, */
-#define LK_ADV_RND 2000u                 /* and a random part on top */
+#define LK_SCAN_MS 2400u                 /* long enough to show/select a nearby device */
+#define LK_ADV_MS 1200u                  /* keep advertising windows frequent for the other FM-1 */
+#define LK_ADV_RND 1800u                 /* desynchronise two devices opened together */
 #define LK_CONN_MS 3000u                 /* a connect given up after this (and up to 1.5 s more, random) */
 #define LK_HELLO_MS 600u                 /* the hello sent again until it's answered, */
 #define LK_HELLO_WAIT 30000u             /* receiver has time to approve */
@@ -100,16 +100,6 @@ static uint32_t link_found(void)         /* the devices the scan heard */
     while (n < 8u && plat_ble_found((int)n, 0, 0))
         n++;
     return n;
-}
-static int link_has_choppah(void)
-{
-    uint32_t i, n = link_found(); char nm[21];
-    for (i = 0; i < n; i++) {
-        nm[0] = 0;
-        if (plat_ble_found((int)i, nm, 0) && text_same(nm, "FM-1 ", 5u) && nm[5])
-            return 1;
-    }
-    return 0;
 }
 static uint32_t link_role(void)
 {
@@ -386,9 +376,8 @@ static void link_poll(void)
                                           * after) */
         link_turn_adv(busy ? 300u + link_rand(1200u) : 200u);
         want = 0;
-    } else if (here && link_has_choppah())
-        want = 1;                        /* keep the found Choppah visible until Link is pressed */
-    else if (here || aut) {
+    } else if (here || aut) {          /* keep alternating after discovery: two scanners must not
+                                          * both stop advertising after finding one another */
         if (now - lk.ph_t >= lk.ph_len) {
             lk.ph_scan = (uint8_t)!lk.ph_scan;
             lk.ph_t = now;
