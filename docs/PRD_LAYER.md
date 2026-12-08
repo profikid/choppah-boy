@@ -15,12 +15,11 @@ The P1 / P2 rows marked OPEN there are not built.
 
 ## 1. Purpose
 
-A pack today is breaks and at most one overlay loop that runs under them from PLAY to STOP, with a fader and nothing
-else. This PRD makes the overlay something you **play**: a pack holds **up to 4 loops** and **up to 16 one-shots**
-beside its breaks (the **layer**), and the **ARP page** plays them: the loops on the black keys (tap to latch, hold to
-play while held), the one-shots on the white keys, the effect pads on the black keys that are left. On the hub every
-sample gets a **type** when it is uploaded (break, one-shot, loop, track), and the pack maker puts each where its type
-says.
+A pack carries breaks plus optional sample layers: up to **4 loops** and **16 one-shots**. On ARP, the white keys
+always play the loaded break's slices. All eleven black keys follow the pack's key map: each can be an effect pad,
+a loop, a one-shot or nothing. Loops are tapped to latch or held for momentary playback; one-shots are triggered from
+their mapped black key. There is no white-key one-shot mode. The hub classifies uploaded samples as break, one-shot,
+loop or track, and the pack builder assigns supported samples to the black-key map.
 
 The first users are the ragga packs of 26 Nov 2026: their shouts (BOMBACLOT, JUNGLIST, SELECTAH …) are cut as 2-bar
 breaks today, one per slot, ten a pack. As one-shots they sit sixteen to a pack beside the breaks they belong with,
