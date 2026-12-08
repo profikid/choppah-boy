@@ -29,8 +29,8 @@ This is a source-backed audit of the actual firmware screens and their input/ren
 ### HOME — PERFORM
 **Purpose:** default live performance surface; sixteen break slices remain primary.  
 **Knobs:** K1 GATE, K2 DJ FILTER, K3 FX wet, K4 GENERATOR COMPLEXITY.  
-**Finding:** footer values are always white. GATE reports OFF at its full/open state and DJ FILTER has a neutral/off point, but neither gets consistent OFF styling.  
-**Improvements:** dim label and value when those features are off, without locking knobs; distinguish held slice from currently sounding slice. Do not displace the slice surface.  
+**Current source:** GATE reports OFF at its full/open state; DJ FILTER reports OFF around its neutral centre. The shared footer dims both labels and values for explicit OFF while leaving the knobs editable. No confirmed footer-state defect remains.  
+**Remaining verification:** distinguish held slice from currently sounding slice on physical hardware; do not displace the slice surface.  
 **Sources:** `app/ui/main.c:1513-1629` (`foot_knob`, `draw_foot`); `app/ui/main.c:knob_turn/knob_value`; `app/ui/screen.c:home_chips/draw_home`.
 
 ### HOME — SPLIT
@@ -43,22 +43,19 @@ This is a source-backed audit of the actual firmware screens and their input/ren
 ### HOME — GENERATOR
 **Purpose:** rearrange the currently loaded break without changing its sample source.  
 **Knobs:** K1 COMPLEXITY, K2 ANCHOR, K3 ROLL, K4 FILL.  
-**Finding:** zero ROLL/FILL may mean inactive, but footer state is not consistently communicated.  
-**Improvements:** apply OFF styling only where zero truly disables the feature; keep re-enable knobs editable. Do not add a fifth control.  
+**Resolved in current source:** ROLL and FILL report OFF at zero; the shared footer dims label and value while leaving the knobs editable to re-enable them. COMPLEXITY and ANCHOR remain numeric at zero. No further code change is indicated.  
 **Sources:** `app/ui/main.c:knob_turn/knob_value/foot_knob`.
 
 ### HOME — LOOP
 **Purpose:** edit the loop window/settings belonging to the loaded pack break.  
 **Knobs:** K1 LENGTH, K2 FROM, K3 PITCH, K4 GAIN; SEL + knob restores the pack value.  
-**P0 confirmed defect:** built-in breaks have no editable pack-loop state; `loop_turn` exits with `PACK BREAKS ONLY`, while the footer still presents active-looking values.  
-**Improvements:** on built-in breaks dim all four controls, mark them unavailable and reject edits; on pack breaks restore active styling. Keep reset-to-pack behavior.  
+**Resolved in current source:** built-in breaks show `BUILT IN` on K1, dim all four LOOP controls as unavailable, and reject edits with `PACK BREAKS ONLY`. Pack breaks expose editable values; SEL + a knob restores the pack's own loop settings. No additional code change is indicated.  
 **Sources:** `app/ui/global.c:loop_value/loop_turn/loop_body`; `app/ui/main.c:knob_turn/foot_knob/draw_foot`.
 
 ### FX — chain and effect slot
 **Purpose:** six-slot master effects chain, with per-slot MAIN/MORE/MOD (MB COMP has six parts).  
 **Navigation:** SELECT walks chain/slot/part; PRESETS chooses effect type; SEL + FX toggles populated slot; chain knobs control slot mixes.  
-**Findings:** bypassed slot labels dim but values remain bright; MORE parameters can display OFF without matching dim treatment; MOD depth OFF does not dim RATE/DEPTH/TARGET.  
-**Improvements:** apply one state treatment to label, value and indicator; bypassed settings remain editable; MOD K4 MIX remains separate. Distinguish empty, bypassed and active slots.  
+**Current source:** the shared footer dims label and value together for explicit OFF/NONE; chain slots distinguish EMPTY, BYPASS and active; bypassed effect settings remain editable. MORE values that resolve to OFF and MOD's neutral depth use the same OFF treatment. No confirmed footer inconsistency remains. Verify body-level indicators and slot transitions on device.  
 **Sources:** `app/ui/fx.c:x_value/x_knob_turn/fx_open/draw_mbcomp/draw_xview/st_slot/draw_stack`; `app/ui/main.c:draw_tabs/foot_knob/draw_foot`.
 
 ### ARP — pad performance and PACK
@@ -69,8 +66,7 @@ This is a source-backed audit of the actual firmware screens and their input/ren
 
 ### Held black-key pads
 **Purpose:** contextual overlay for rolls, reverse, glitch, half/double, tape stop/scratch, gate, random, filter and dub.  
-**Findings:** mapping is pad- and mode-specific; unused positions correctly return no label. OFF values such as roll DECAY are not consistently dimmed.  
-**Improvements:** dim only the affected parameter; do not mute unrelated controls. Keep held/latch/release states distinct. SCRATCH overrides ALGORITHM only while that pad is held.  
+**Current source:** mapping is pad- and mode-specific; unused positions return no label. Explicit OFF values use the shared dim treatment. Keep only the affected parameter dimmed, preserve held/latch/release distinctions, and keep SCRATCH's ALGORITHM override limited to the held gesture.  
 **Sources:** `app/ui/pads.c:pad_knob_name/pad_knob_value/pad_knob_turn`; `app/ui/main.c:foot_knob/draw_foot/break_turn`.
 
 ### GLOBAL
@@ -81,10 +77,7 @@ This is a source-backed audit of the actual firmware screens and their input/ren
 ### EDIT — SESSION / PATTERN / BAR / EVENT
 **Purpose:** hierarchical editor for recorded performance events.  
 **Controls:** SESSION (QUANT/NEXT/TOOLS; K3 unused), PATTERN (BARS/NEXT/QUANT/TOOLS), BAR (SHIFT; SEL+K3 tools), EVENT varies by event lane.  
-**P0 confirmed defect:** EVENT/MOVES displays K1 `MOVE`, but `ed_turn` has no K1 action for that lane. This violates the no-dead-controls rule.  
-**Fix selected:** remove the misleading K1 label until a concrete move operation is specified; keep K2 SHIFT and K4 VALUE. Do not invent a new event-edit gesture in this cleanup.  
-**Other findings:** SESSION K3 is intentionally blank; PRD R-06 incorrectly describes TAKE as a SEQ lane. EVENT PAD/LAYER K4 and BAR K3 are modifier-dependent, but labels do not consistently reveal the SEL requirement.  
-**Improvements:** show normal/SEL mappings explicitly; keep destructive delete/copy operations discoverable and unambiguous.  
+**Resolved in current source:** EVENT/MOVES K1 is blank (no unsupported MOVE action is advertised); K2 is SHIFT and K4 is VALUE. SESSION K3 is intentionally blank. BAR K3 exposes CLEAR/COPY only while SEL is held; EVENT K4 exposes DEL/COPY only while SEL is held. `docs/PRD.md` R-06 already states there is no TAKE lane. Confirm modifier discoverability on device.  
 **Sources:** `app/ui/edit.c:405-425` (`ed_knob`); `app/ui/edit.c:619-764` (`ed_turn`); `app/ui/main.c:foot_knob/draw_foot`; `docs/PRD.md:R-06`.
 
 ### SEQ
@@ -96,30 +89,27 @@ This is a source-backed audit of the actual firmware screens and their input/ren
 
 ### MIXER (LFO page)
 **Purpose:** LEVELS, ROUTE (BREAK/LOOPS/SHOTS/MASTER), GROOVE.  
-**Findings:** LEVELS body dims absent loops/shots and shows NONE, but footer values remain bright. Source routing may still be configurable for a future pack, so zero send/wet is not automatically unavailable.  
-**Implemented (P2):** ROUTE now draws directional arrows toward OUT and a WET / DRY legend distinguishing the processed path through the FX chain from the dry path around it. Preserve route-editing semantics and SEL route-row focus.  
+**Current source:** LEVELS body distinguishes absent loops/shots and reports NONE; the shared footer dims NONE values. ROUTE draws directional arrows toward OUT and a WET/DRY legend. Zero send/wet remains a valid editable value, not an unavailable state.  
 **Sources:** `app/ui/mixer.c:mix_value/draw_levels/draw_mixer_view`; `app/ui/main.c:knob_turn/foot_knob/draw_foot`.
 
 ### TAP
 **Purpose:** dedicated tempo and metronome screen.  
 **Knobs:** K1 TEMPO, K2 FINE, K3 HALF/X2, K4 CLICK. White keys and ENV tap tempo.  
-**Findings:** external clock blocks K1-K3 in `tap_knob`, but footer does not dim those controls. K4 remains usable.  
-**Improvements:** dim and disable only K1-K3 under external clock; leave K4 active; clearly identify external source. BPM stays off shared header.  
+**Resolved in current source:** external clock makes TAP K1-K3 unavailable in the footer and their handler rejects edits; K4 CLICK remains usable. Keep the external source visible and BPM off the shared header.  
 **Sources:** `app/ui/main.c:12-39` (`tap_knob`), `app/ui/main.c:foot_knob/draw_foot`; `app/ui/screen.c:draw_tap`.
 
 ## Prioritized implementation plan
 
-### P0 — correctness / misleading controls
-1. EDIT EVENT/MOVES K1: remove the false MOVE label until a concrete operation is specified.
-2. HOME LOOP on built-in break: visibly unavailable and non-interactive.
-3. Establish shared per-control state metadata for active, OFF, bypassed, zero, unavailable and unused; render label/value/indicator consistently.
+### P0 — remaining correctness / documentation
+1. Confirm SEL-dependent EDIT actions are discoverable in the physical UI.
+2. Verify built-in LOOP unavailability and external-clock TAP lockout on hardware.
 
-### P1 — navigation and state consistency
-4. Direct ARP loop/shot views: persistent MAIN + MORE tabs.
-5. EDIT: dynamic normal/SEL labels for modifier-dependent actions.
-6. FX, ARP, pads, GLOBAL, MIXER: consistent OFF/NONE styling.
-7. TAP: external-clock state on K1-K3 and keep K4 CLICK editable.
-8. Remove stale TAKE UI/documentation residue without changing SEQ indices.
+### P1 — remaining consistency / acceptance
+3. Verify FX/ARP body indicators match the shared OFF/BYPASS/NONE footer contract.
+4. Confirm HOME held-versus-sounding slice feedback is unambiguous.
+5. Run physical-device checks for the updated control mappings and visual states.
+
+The shared footer state contract, built-in LOOP lockout, TAP external-clock lockout, ARP MAIN/MORE visibility and EDIT's blank MOVES K1 are already present in the current source; do not open duplicate implementation work for them.
 
 ### P2 — refinement
 9. **Done:** SPLIT A/B status (LIVE / SOLO / MUTED / OFF / WAIT) and queued NEXT BAR feedback.
