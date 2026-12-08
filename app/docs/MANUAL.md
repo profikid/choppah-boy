@@ -878,6 +878,17 @@ program changes, each lit while it goes out.
 What comes in is never sent back out, so a DAW recording CHOPPAH's notes and knobs can play them back into it, and a
 MIDI thru loop doesn't feed itself.
 
+**CONNECT > LINK** (SELECT on from CHANNEL): pair two CHOPPAHs over the existing Bluetooth MIDI connection. Leave
+GLOBAL > LINK open on both devices. When one appears as **CHOPPAH NEARBY**, press **SEL** on the device that will
+start the link. The other FM-1 shows **LINK REQUEST**; press **SEL** to approve or **HOME** to decline. The sender
+waits for approval. Once linked, both screens show the other device; press **SEL** on either side to disconnect.
+The lead/follow roles are agreed automatically from which device entered LINK first (device ID breaks a tie).
+
+LINK is explicit: discovery never connects by itself, and there is no automatic reconnect. It supports exactly one
+other CHOPPAH, not a chain or a generic Bluetooth MIDI device. A computer/phone MIDI connection already using the
+FM-1's Bluetooth radio must be disconnected before LINK can use it. The receiver's approval to install a shared
+break into bank 2 is a separate confirmation from approving the link.
+
 ### MIDI map
 
 CHOPPAH's MIDI in and out, on every port: USB, the TRS jack (in only) and Bluetooth. Notes, CC and program changes
