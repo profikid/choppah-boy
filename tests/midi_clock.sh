@@ -8,7 +8,7 @@
 set -e
 cd "$(dirname "$0")/.."
 mkdir -p app/build/scenarios
-for s in midi midimap midi_link link clock_x2; do
+for s in midi midimap midi_link link link_auto clock_x2; do
     status=0
     app/build/host/choppah_host tests/scenarios/$s.txt app/build/scenarios > app/build/scenarios/midi_clock_$s.log 2>&1 || status=$?
     if [ "$status" -ne 0 ] || grep -Eq "EXPECTATIONS FAILED|^FAIL" app/build/scenarios/midi_clock_$s.log; then

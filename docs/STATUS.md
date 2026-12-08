@@ -71,7 +71,7 @@ frames a second while a slot is open): the device's frame time is not measured y
 | H-002 | P1 | SELECT walks HOME's parts and their items | HOST | `tests/scenarios/split.txt`, `home.txt`; 6 Dec 2026 (the fills out) |
 | H-007 | P1 | SELECT the menu; ALGORITHM changes break globally (SCRATCH pad held: jog); tempo on TAP | HOST | `controls.txt`, `split.txt`, `tap.txt`; 8 Dec 2026 |
 | H-008 | P1 | Superseded: PRESETS no longer changes breaks; its page-specific selection jobs remain | HOST | `controls.txt`, `arp.txt`, `tests/layer_controls.sh`; 8 Dec 2026 |
-| H-009 | P1 | GLOBAL as an accordion: CONNECT (MIDI, CHANNEL, LINK), PLAY (PITCH, VOICES), SYSTEM | HOST | `controls.txt` (the walk, GLO again), `midi.txt`, `midimap.txt`, `link.txt`, `link_auto.txt`, `pitch.txt`, `snap.txt`, `reset.txt`, `tests/layer.sh` (screens); `tools/sr_audit.sh` 0 / 0; 7 Dec 2026. On the FM-1: OPEN |
+| H-009 | P1 | GLOBAL as an accordion: CONNECT (MIDI, CHANNEL, LINK), PLAY (PITCH, VOICES), SYSTEM | HOST | `controls.txt`, `midi.txt`, `midimap.txt`, `link.txt`, `link_auto.txt`, `pitch.txt`, `snap.txt`, `reset.txt`, `tests/layer.sh`; 8 Dec 2026. LINK pairing now explicit with receiver approval; physical two-FM-1 verification pending |
 | H-003 | P1 | Superseded: global ALGORITHM break selection replaces PRESETS break selection | HOST | `controls.txt`, `split.txt`; 8 Dec 2026 |
 | H-004 | P1 | A split on PERFORM: the two halves full size, no top waveform, A / B labels, the latched half lit | HOST | `tests/scenarios/home.txt` (`home_perform_split.png`), `split.txt`; 6 Dec 2026 |
 | H-005 | P1 | A held key's view first; full screen with no waveform | HOST | `tests/scenarios/home.txt` (`home_split_key.png`), `keys.txt`, `keylen.txt`, `slicefx.txt`; 6 Dec 2026 |

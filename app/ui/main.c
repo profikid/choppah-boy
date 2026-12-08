@@ -652,6 +652,8 @@ static void input(void)
     uint32_t keys = plat_keys(), btn = plat_buttons(), now = plat_ms(), i, pk = keys ^ phys_was;
     uint32_t kdn, kup, bdn = btn & ~ui.btn;
     int k;
+    if (ui.page == PG_GLOBAL && ui.gpage == GP_LINK)
+        bdn &= ~link_input(bdn);        /* LINK owns SEL (link/approve) and HOME (decline) here */
     for (i = 0; i < 27u; i++) {          /* NOTES OUT: the white keys (where they play slices) and the black keys */
         uint32_t b = i < 16u ? WK[i] : BK[i - 16u];
         if (pk >> b & 1u && (i >= 16u || slices_page()))

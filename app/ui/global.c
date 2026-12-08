@@ -39,7 +39,7 @@ static const char *const LINK_ROLE[4] = {"OFF", "LEAD", "FOLLOW", "YOUR OWN"};
 #define LK_ADV_RND 2000u                 /* and a random part on top */
 #define LK_CONN_MS 3000u                 /* a connect given up after this (and up to 1.5 s more, random) */
 #define LK_HELLO_MS 600u                 /* the hello sent again until it's answered, */
-#define LK_HELLO_WAIT 4000u              /* for this long */
+#define LK_HELLO_WAIT 30000u             /* receiver has time to approve */
 #define LK_SKIP_MS 20000u                /* an FM-1 that isn't a CHOPPAH on its LINK page: not tried again for this long */
 #define LK_NO_ID (UINT16_MAX + 1u)        /* outside the 16-bit ID range; the chip ID wasn't available */
 enum { LK_HELLO = 1, LK_BYE = 2 };       /* the link's SysEx: F0 7D 43 4C CMD ... F7 */
@@ -57,6 +57,10 @@ static struct {
     uint8_t here;                        /* the page was on screen last pass */
     uint8_t hosted;                      /* plat_ble_linked last pass (something connected to us) */
     uint8_t peer;                        /* the other's a CHOPPAH: 0 not known, 1 our hello waits, 2 agreed */
+    uint8_t pending;
+    uint16_t pending_age, pending_id;
+    uint8_t pending_fl;
+    uint32_t pending_t;
     uint8_t cen;                         /* (with peer) we connected to it */
     uint8_t ph_scan;                     /* the turn: scanning (1) or advertising (0) */
     uint8_t sx_on, sx_bad;                /* a SysEx coming in from a link; overflow is discarded */
@@ -107,6 +111,16 @@ static uint32_t link_found(void)         /* the devices the scan heard */
     while (n < 8u && plat_ble_found((int)n, 0, 0))
         n++;
     return n;
+}
+static int link_has_choppah(void)
+{
+    uint32_t i, n = link_found(); char nm[21];
+    for (i = 0; i < n; i++) {
+        nm[0] = 0;
+        if (plat_ble_found((int)i, nm, 0) && text_same(nm, "FM-1 ", 5u) && nm[5])
+            return 1;
+    }
+    return 0;
 }
 static uint32_t link_role(void)
 {
@@ -283,9 +297,9 @@ static void link_msg(void)               /* a whole SysEx from a link: F0 .. F7 
         return;
     if (b[4] == LK_BYE) {                /* the other let go */
         lk.off = 1u;
+        lk.pending = 0u;
         lk.peer = 0u;
-        if (to == TO_BLE_DEV)
-            plat_ble_disconnect();
+        plat_ble_disconnect();
         app_say("LINK", "THE OTHER LET GO");
         ui.redraw |= RG_BLOCKS;
         return;
@@ -294,15 +308,15 @@ static void link_msg(void)               /* a whole SysEx from a link: F0 .. F7 
         return;
     uint32_t age = (uint32_t)b[5] << 7 | b[6], id = (uint32_t)b[7] << 12 | (uint32_t)b[8] << 8 | (uint32_t)b[9] << 4 | b[10];
     uint32_t fl = b[11];
-    if (to == TO_BLE_HOST) {             /* we were connected to: its hello first, ours back */
-        if (lk.peer != 2u || lk.cen) {
-            lk.cen = 0u;
-            lk.my_age = (uint16_t)link_age();
-            link_hex(id, lk.name);
-            link_hello(1u, TO_BLE_HOST);
-            link_agree(age, id, fl);
-        } else
-            link_hello(1u, TO_BLE_HOST); /* (its hello again: ours was lost) */
+    if (to == TO_BLE_HOST) {
+        if (!(fl & LKF_HERE)) { link_bye(TO_BLE_HOST); plat_ble_disconnect(); return; }
+        if (lk.peer == 2u && !lk.cen) { link_hello(1u, TO_BLE_HOST); return; }
+        lk.cen = 0u; lk.my_age = (uint16_t)link_age(); link_hex(id, lk.name);
+        if (!lk.pending) lk.pending_t = plat_ms();
+        lk.pending = 1u; lk.pending_age = (uint16_t)age; lk.pending_id = (uint16_t)id;
+        lk.pending_fl = (uint8_t)fl;
+        app_say("LINK REQUEST", "PRESS SEL TO APPROVE");
+        ui.page = PG_GLOBAL; ui.gpage = GP_LINK; ui.redraw |= RG_ALL;
         return;
     }
     if (!(fl & LKF_REPLY)) {             /* (we connected, but it said hello first: answer) */
@@ -354,7 +368,7 @@ static int link_sx(uint32_t pkt)
 static void link_boot(void)              /* at the start: nothing asked, AUTO's first look soon */
 {
     uint32_t id = link_id();
-    lk.scanning = lk.was = lk.asked = lk.off = lk.here = lk.hosted = lk.peer = lk.sx_on = 0u;
+    lk.scanning = lk.was = lk.asked = lk.off = lk.here = lk.hosted = lk.peer = lk.pending = lk.sx_on = 0u;
     lk.name[0] = 0;
     lk.pick_t = plat_ms() - 6000u;
     lk.rnd = (id * 2654435761u) ^ plat_ms() ^ 0xA5A5u;
@@ -368,7 +382,7 @@ static void link_poll(void)
     int st = plat_ble_device(), ready = !set.ble_off && plat_ble_state() == BLE_READY;
     int here = ui.page == PG_GLOBAL && ui.gpage == GP_LINK, hosted = plat_ble_linked();
     int busy = st == BLE_DEV_READY || st == BLE_DEV_CONNECTING || st == BLE_DEV_SEARCHING || hosted;
-    int aut = set.link_auto && set.link_name[0] && !lk.off && !here;
+    int aut = 0;                       /* LINK is explicit; never reconnect without a fresh user action */
     int want;
     if (here && !lk.here) {              /* the page opened: linking by itself again, a scan first */
         lk.here_t = now;
@@ -376,15 +390,15 @@ static void link_poll(void)
         lk.skip[0][0] = lk.skip[1][0] = lk.skip[2][0] = lk.skip[3][0] = 0;
         lk.ph_scan = 1u;
         lk.ph_t = now;
-        lk.ph_len = 600u + link_rand(800u);
+        lk.ph_len = LK_SCAN_MS;
     }
     lk.here = (uint8_t)here;
     if (!ready || busy) {                /* (no turns while linked, connecting or the radio not up: a scan soon
                                           * after) */
         link_turn_adv(busy ? 300u + link_rand(1200u) : 200u);
         want = 0;
-    } else if (here && now - lk.pick_t < 6000u)
-        want = 1;                        /* (K1 picking by hand: the list stays) */
+    } else if (here && link_has_choppah())
+        want = 1;                        /* keep the found Choppah visible until Link is pressed */
     else if (here || aut) {
         if (now - lk.ph_t >= lk.ph_len) {
             lk.ph_scan = (uint8_t)!lk.ph_scan;
@@ -399,23 +413,7 @@ static void link_poll(void)
         plat_ble_scan(want);
         lk.scanning = (uint8_t)want;
     }
-    if (lk.scanning && ((here && !lk.off) || aut)) {   /* linking by itself: another FM-1 (the page), the last one
-                                          * by its name (AUTO) */
-        uint32_t i, n = link_found();
-        char nm[21];
-        for (i = 0; i < n; i++) {
-            nm[0] = 0;
-            plat_ble_found((int)i, nm, 0);
-            if (set.link_auto && set.link_name[0] && text_same(nm, set.link_name, sizeof set.link_name - 1u)) {
-                link_connect(i, 3u);
-                break;
-            }
-            if (here && !lk.off && text_same(nm, "FM-1 ", 5u) && nm[5] && !link_skipped(nm) && now - lk.pick_t >= 6000u) {
-                link_connect(i, 2u);
-                break;
-            }
-        }
-    }
+    /* Discovery never connects on its own. The user chooses Link; the receiver approves. */
     st = plat_ble_device();
     if ((st == BLE_DEV_CONNECTING || st == BLE_DEV_SEARCHING) && lk.asked && now - lk.conn_t > lk.conn_len) {
         plat_ble_disconnect();           /* (it stopped advertising: it scans, or it went) */
@@ -426,11 +424,7 @@ static void link_poll(void)
         st = plat_ble_device();
     }
     if (st == BLE_DEV_READY && lk.was != BLE_DEV_READY) {   /* linked: said, remembered (AUTO's name), the hello */
-        app_say("LINKED", lk.name[0] ? lk.name : "DEVICE");
-        if (lk.name[0] && !text_same(set.link_name, lk.name, sizeof set.link_name - 1u)) {
-            text_cpy(set.link_name, lk.name, sizeof set.link_name);
-            changed();
-        }
+        app_say("LINK", "WAITING FOR APPROVAL");
         lk.peer = 1u;
         lk.cen = 1u;
         lk.my_age = (uint16_t)link_age();
@@ -438,17 +432,21 @@ static void link_poll(void)
         lk.hello_t = now - LK_HELLO_MS;
         ui.redraw |= RG_BLOCKS;
     } else if (st != BLE_DEV_READY && lk.was == BLE_DEV_READY) {
-        app_warn("LINK LOST", set.link_auto && !lk.off ? "NOT HEARD, LINKING AGAIN" : here && !lk.off
-                 ? "NOT HEARD, LOOKING AGAIN" : "NOT HEARD, K2 LINKS AGAIN");
+        if (!lk.off)
+            app_warn("LINK LOST", here ? "NOT HEARD, LOOKING AGAIN" : "NOT HEARD");
         if (lk.cen)
             lk.peer = 0u;
         ui.redraw |= RG_BLOCKS;
     } else if (st != lk.was)
         ui.redraw |= RG_BLOCKS;
+    if (lk.pending && now - lk.pending_t > LK_HELLO_WAIT) {
+        link_bye(TO_BLE_HOST); plat_ble_disconnect(); lk.pending = 0u; lk.off = 1u; lk.name[0] = 0;
+        app_say("LINK", "REQUEST TIMED OUT"); ui.redraw |= RG_BLOCKS;
+    }
     if (st == BLE_DEV_READY && lk.cen && lk.peer == 1u) {  /* our hello, until it's answered */
         if (now - lk.hello_t0 > LK_HELLO_WAIT) {
             lk.peer = 0u;
-            if (lk.asked == 2u || (lk.here && !lk.asked && !set.link_auto)) {
+            if (lk.asked || (lk.here && !set.link_auto)) {
                 link_skip(lk.name);      /* (found by the page: an FM-1 that isn't a CHOPPAH on LINK) */
                 plat_ble_disconnect();
                 link_turn_adv(LK_ADV_MS);
@@ -461,9 +459,10 @@ static void link_poll(void)
     }
     if (st != BLE_DEV_READY && st != BLE_DEV_CONNECTING && st != BLE_DEV_SEARCHING)
         lk.asked = 0u;
-    if (!hosted && lk.hosted && !lk.cen && lk.peer) {   /* the one that connected to us went */
-        lk.peer = 0u;
-        app_warn("LINK LOST", here && !lk.off ? "NOT HEARD, LOOKING AGAIN" : "NOT HEARD");
+    if (!hosted && lk.hosted && !lk.cen && (lk.peer || lk.pending)) {
+        lk.peer = 0u; lk.pending = 0u;
+        if (!lk.off)
+            app_warn("LINK LOST", here ? "NOT HEARD, LOOKING AGAIN" : "NOT HEARD");
         ui.redraw |= RG_BLOCKS;
     }
     if (hosted != (int)lk.hosted)
@@ -484,7 +483,8 @@ static void link_poll(void)
 }
 static int link_up(void)                 /* linked to another (as the one that connected, or connected to by one) */
 {
-    return plat_ble_device() == BLE_DEV_READY || (lk.peer == 2u && !lk.cen && plat_ble_linked());
+    return (plat_ble_device() == BLE_DEV_READY && lk.peer == 2u && lk.cen) ||
+           (lk.peer == 2u && !lk.cen && plat_ble_linked());
 }
 static void link_value(int i, char *t)
 {
@@ -505,62 +505,39 @@ static void link_value(int i, char *t)
     else
         text_cat(t, set.link_auto ? "ON" : "OFF");
 }
-static void link_turn(int i, int32_t d)
+static void link_turn(int i, int32_t d) { (void)i; (void)d; }
+static uint32_t link_input(uint32_t bdn)
 {
-    static const char *const NAME[4] = {"DEVICE", "LINK", "ROLE", "AUTO"};
-    char t[24];
-    if (i == 0) {
-        uint32_t n = link_found();
-        lk.pick_t = plat_ms();
-        lk.row = (uint8_t)(n ? clamp((int32_t)lk.row + d, 0, (int32_t)n - 1) : 0);
-        t[0] = 0;
-        if (n)
-            plat_ble_found((int)lk.row, t, 0);
-        app_say("DEVICE", n ? t : "NONE FOUND");
-        ui.redraw |= RG_BLOCKS;
-        return;
-    }
-    if (i == 1) {
-        int dev = plat_ble_device();
-        lk.off = d < 0;
-        if (d > 0 && !link_up()) {
-            if (set.ble_off)
-                app_warn("NOT LINKED", "TURN BLUETOOTH ON");
-            else if (dev == BLE_DEV_CONNECTING || dev == BLE_DEV_SEARCHING)
-                ;                        /* (on its way) */
-            else if (plat_ble_linked())
-                app_warn("NOT LINKED", "A COMPUTER HOLDS BLUETOOTH");
-            else {
-                if (link_found())
-                    link_connect(lk.row, 1u);
-                else
-                    app_say("LINK", "LOOKING");
-            }
-        } else if (d < 0 && (dev == BLE_DEV_READY || dev == BLE_DEV_CONNECTING || dev == BLE_DEV_SEARCHING)) {
-            if (dev == BLE_DEV_READY && lk.peer == 2u)
-                link_bye(TO_BLE_DEV);
-            plat_ble_disconnect();
-            lk.peer = 0u;
-            app_say("LINK", "LET GO");
-        } else if (d < 0 && link_up()) { /* (connected to: the other one lets go) */
-            link_bye(TO_BLE_HOST);
-            lk.peer = 0u;
-            app_say("LINK", "LET GO");
+    uint32_t i, n; char nm[21];
+    if (lk.pending) {
+        if (bdn & (1u << B_SEL)) {
+            lk.pending = 0u; link_hello(1u, TO_BLE_HOST);
+            link_agree(lk.pending_age, lk.pending_id, lk.pending_fl);
+            app_say("LINKED", lk.name); ui.redraw |= RG_BLOCKS; return 1u << B_SEL;
         }
-        ui.redraw |= RG_BLOCKS;
-        return;
+        if (bdn & (1u << B_HOME)) {
+            link_bye(TO_BLE_HOST); plat_ble_disconnect(); lk.pending = 0u; lk.off = 1u; lk.name[0] = 0;
+            app_say("LINK", "DECLINED"); ui.redraw |= RG_BLOCKS; return 1u << B_HOME;
+        }
+        return 0u;
     }
-    if (i == 2)                          /* the ROLE */
-        link_set_role((uint32_t)clamp((int32_t)(link_role() == LR_OWN ? LR_OFF : link_role()) + d, LR_OFF,
-                                      LR_FOLLOW));
-    else {
-        set.link_auto = d > 0;
-        changed();
+    if (!(bdn & (1u << B_SEL))) return 0u;
+    if (link_up()) {
+        link_bye(lk.cen ? TO_BLE_DEV : TO_BLE_HOST);
+        plat_ble_disconnect(); lk.peer = lk.pending = 0u; lk.off = 1u;
+        app_say("LINK", "DISCONNECTED"); ui.redraw |= RG_BLOCKS; return 1u << B_SEL;
     }
-    t[0] = 0;
-    link_value(i, t);
-    app_say(NAME[i], t);
-    ui.redraw |= RG_BLOCKS;
+    if (set.ble_off) { app_warn("LINK", "BLUETOOTH IS OFF"); return 1u << B_SEL; }
+    if (plat_ble_linked()) { app_warn("LINK", "BLUETOOTH IS IN USE"); return 1u << B_SEL; }
+    n = link_found();
+    for (i = 0; i < n; i++) {
+        nm[0] = 0;
+        if (plat_ble_found((int)i, nm, 0) && text_same(nm, "FM-1 ", 5u) && nm[5] && !link_skipped(nm)) {
+            lk.off = 0u; link_connect(i, 1u); ui.redraw |= RG_BLOCKS; return 1u << B_SEL;
+        }
+    }
+    lk.off = 0u; lk.ph_scan = 1u; lk.ph_t = plat_ms(); lk.ph_len = LK_SCAN_MS;
+    app_say("LINK", "LOOKING FOR CHOPPAHS"); ui.redraw |= RG_BLOCKS; return 1u << B_SEL;
 }
 static void global_value(int i, char *t)
 {
@@ -945,66 +922,46 @@ static void glo_chan(int32_t y)
 
 /* CONNECT > LINK: this FM-1 and the other, the link between them (amber: linked, the clock's way an arrow; dashes:
  * connecting; dots: looking), what the page is doing; while it isn't linked, the devices heard (K1's framed) */
-static void glo_card(int32_t x, int32_t y, const char *name, const char *role, int lit)
-{
-    cv_rect(x, y, 84, 34, C_BLOCK);
-    if (lit)
-        cv_rect(x, y, 2, 34, C_HI);
-    cv_text(x + 7, y + 4, &FONT_T, name[0] ? name : "-", name[0] ? C_WHITE : C_DIM);
-    cv_text(x + 7, y + 18, &FONT_T, role, lit && role[0] != 'O' ? C_HI : C_GRAY);   /* (OFF, OWN: grey) */
-}
 static void glo_link(int32_t y)
 {
-    static const char *const ROLE_TAG[4] = {"OFF", "LEAD", "FOLLOW", "OWN"};
-    int st = plat_ble_device(), up = link_up(), conn = st == BLE_DEV_CONNECTING || st == BLE_DEV_SEARCHING;
-    uint32_t i, n = link_found(), r = link_role(), now = plat_ms();
-    int32_t x, ym = y + 23;
-    const char *what, *other = "";
-    char me[10];
-    link_hex(link_id(), me);
-    if (link_id() > 0xFFFFu)
-        text_cpy(me, "THIS FM-1", sizeof me);
-    if (up || conn)
-        other = lk.name;
-    else if (set.link_auto && set.link_name[0])
-        other = set.link_name;
-    glo_card(6, y + 6, me, ROLE_TAG[r], up);
-    glo_card(150, y + 6, other, up && r == LR_LEAD ? "FOLLOW" : up && r == LR_FOLLOW ? "LEAD" : up ? ""
-             : other[0] && !conn ? "AUTO" : "", up);
-    if (up) {                            /* linked: a line, the clock's way an arrow */
-        cv_rect(92, ym - 1, 56, 2, C_HI);
-        if (r == LR_LEAD || r == LR_FOLLOW)
-            for (i = 0; i < 4u; i++) {
-                x = r == LR_LEAD ? 144 - (int32_t)i : 95 + (int32_t)i;
-                cv_rect(x, ym - (int32_t)i, 1, 1 + 2 * (int32_t)i, C_HI);
-            }
-    } else if (conn)                     /* connecting: dashes running */
-        for (x = 92 + (int32_t)(now / 60u % 8u); x < 148; x += 8)
-            cv_rect(x, ym - 1, x + 4 > 148 ? 148 - x : 4, 2, C_WHITE);
-    else if (!set.ble_off && !lk.off)    /* looking: a dot running */
-        for (x = 92; x < 148; x += 4)
-            cv_rect(x, ym, 1, 1, (uint32_t)(x - 92) / 4u == now / 120u % 14u ? C_WHITE : C_LINE);
-    what = set.ble_off ? "BLUETOOTH IS OFF" : up ? "LINKED" : conn ? "CONNECTING" : plat_ble_linked()
-           ? "A COMPUTER HOLDS BLUETOOTH" : lk.off ? "NOT LINKED" : "LOOKING FOR CHOPPAHS";
-    cv_text(120 - text_w(&FONT_T, what) / 2, y + 45, &FONT_T, what, up ? C_HI : C_WHITE);
-    if (up || set.ble_off)
-        return;
-    cv_rect(6, y + 62, 228, 1, C_LINE);
-    if (!n) {
-        cv_text(120 - text_w(&FONT_T, "OPEN LINK ON THE OTHER CHOPPAH") / 2, y + 70, &FONT_T,
-                "OPEN LINK ON THE OTHER CHOPPAH", C_DIM);
+    int st = plat_ble_device(), up = link_up(), conn = st == BLE_DEV_CONNECTING || st == BLE_DEV_SEARCHING ||
+            (st == BLE_DEV_READY && lk.peer != 2u);
+    uint32_t n = link_found(), now = plat_ms(); char other[24] = "";
+    if (lk.pending) {
+        cv_frame(18, y + 5, 204, 42, C_HI);
+        cv_text(120 - text_w(&FONT_B, "LINK REQUEST") / 2, y + 12, &FONT_B, "LINK REQUEST", C_HI);
+        cv_text(120 - text_w(&FONT_T, lk.name) / 2, y + 30, &FONT_T, lk.name, C_WHITE);
+        cv_text(120 - text_w(&FONT_T, "SEL  APPROVE") / 2, y + 58, &FONT_T, "SEL  APPROVE", C_HI);
+        cv_text(120 - text_w(&FONT_T, "HOME  DECLINE") / 2, y + 73, &FONT_T, "HOME  DECLINE", C_DIM); return;
+    }
+    if (up) {
+        cv_frame(18, y + 5, 204, 42, C_HI); cv_rect(24, y + 12, 8, 8, C_HI);
+        cv_text(40, y + 10, &FONT_B, "LINKED", C_HI);
+        cv_text(40, y + 29, &FONT_T, lk.name[0] ? lk.name : "CHOPPAH", C_WHITE);
+        cv_text(120 - text_w(&FONT_T, "SEL TO UNLINK") / 2, y + 62, &FONT_T, "SEL TO UNLINK", C_DIM); return;
+    }
+    if (conn) {
+        cv_text(120 - text_w(&FONT_B, "CONNECTING") / 2, y + 12, &FONT_B, "CONNECTING", C_WHITE);
+        cv_text(120 - text_w(&FONT_T, lk.name) / 2, y + 34, &FONT_T, lk.name, C_GRAY);
+        for (int32_t x = 70; x < 170; x += 10)
+            cv_rect(x, y + 58, 5, 3, (uint32_t)(x / 10) == now / 120u % 10u ? C_HI : C_LINE);
         return;
     }
-    for (i = 0; i < n && i < 3u; i++) {  /* the devices heard, K1's framed */
-        uint32_t k = lk.row >= 3u ? lk.row - 2u + i : i;
-        int32_t yr = y + 66 + (int32_t)i * 12;
-        char t[24];
-        t[0] = 0;
-        if (k >= n || !plat_ble_found((int)k, t, 0))
-            continue;
-        if (k == lk.row % n)
-            cv_rect(6, yr + 1, 2, 10, C_HI);
-        cv_text(12, yr, &FONT_T, t, k == lk.row % n ? C_WHITE : C_GRAY);
+    for (uint32_t i = 0; i < n; i++) {
+        if (plat_ble_found((int)i, other, 0) && text_same(other, "FM-1 ", 5u) && other[5]) break;
+        other[0] = 0;
+    }
+    if (other[0]) {
+        cv_frame(18, y + 5, 204, 42, C_LINE); cv_rect(25, y + 17, 8, 8, C_HI);
+        cv_text(42, y + 11, &FONT_B, other, C_WHITE); cv_text(42, y + 29, &FONT_T, "CHOPPAH NEARBY", C_DIM);
+        cv_text(120 - text_w(&FONT_T, "PRESS SEL TO LINK") / 2, y + 63, &FONT_T, "PRESS SEL TO LINK", C_HI);
+    } else {
+        int found_none = now - lk.here_t > 5000u;
+        const char *headline = found_none ? "NO CHOPPAHS FOUND" : "LOOKING FOR CHOPPAHS";
+        cv_text(120 - text_w(&FONT_B, headline) / 2, y + 17, &FONT_B, headline, C_WHITE);
+        for (int32_t x = 72; x < 168; x += 8) cv_rect(x, y + 43, 3, 3, (uint32_t)(x / 8) == now / 140u % 12u ? C_HI : C_LINE);
+        const char *hint = found_none ? "SEL TO TRY AGAIN" : "KEEP LINK OPEN ON BOTH";
+        cv_text(120 - text_w(&FONT_T, hint) / 2, y + 67, &FONT_T, hint, found_none ? C_HI : C_DIM);
     }
 }
 
