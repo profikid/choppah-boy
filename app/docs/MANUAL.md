@@ -1062,7 +1062,7 @@ The labels on the FM-1 are authoritative while playing: assignments depend on th
 | GLOBAL / VOICES | Loop voices | Shot voices | Loop hold | Inactive |
 | GLOBAL / SYSTEM | Inactive | Inactive | Inactive | Reset all |
 | EDIT / SESSION REC | Source | Mode | Lanes | Count-in |
-| EDIT / SESSION | Quant | Next | MIDI out (documented; currently unresolved) | Tools |
+| EDIT / SESSION | Quant | Next | Inactive | Tools |
 | EDIT / PATTERN | Bars | Next | Quant | Tools |
 | EDIT / BAR | Shift | Swing | Delete / copy | Punch |
 | EDIT / EVENT HIT | Slice | Nudge | Length | Velocity |
@@ -1073,7 +1073,7 @@ The labels on the FM-1 are authoritative while playing: assignments depend on th
 | SEQ / KICK, SNARE, HAT | Fill | Rotate | Lane clear / 4×4 | Copy |
 | TAP | Tempo | Fine | Half / double | Click level |
 
-**Important:** EDIT / SESSION K3 is a known mismatch: the editor PRD specifies MIDI OUT, but the current handler does not act on K3. It must not be described as a working control until the implementation is resolved. See the design-system audit and [session editor PRD](../../docs/PRD_TAKE_EDITOR.md).
+**EDIT / SESSION K3 is intentionally unused.** MIDI session playback output is future scope in the [session editor PRD](../../docs/PRD_TAKE_EDITOR.md), not a current control or supported behavior.
 
 ## 11. The control map
 
