@@ -102,7 +102,11 @@ static void knob_turn(int k, int32_t d)
                 say_int("GATE", set.gate, "%");
         } else if (k == EN_K2) {         /* the break's DJ filter: left low-pass, right high-pass */
             f->dj = knob_f(f->dj, d, 0.02f, -1.0f, 1.0f);
-            say_int("DJ FILTER", (int32_t)(f->dj * 100.0f), "");
+            {
+                char v[16];
+                knob_value(k - EN_K1, v); /* speak the same LP / HP / OFF state the footer shows */
+                app_say("DJ FILTER", v);
+            }
         } else if (k == EN_K3) {         /* FX: the MIXER's, here to ride */
             f->wet = knob_f(f->wet, d, 0.02f, 0.0f, 1.0f);
             say_int("FX", (int32_t)(f->wet * 100.0f + 0.5f), "%");
@@ -115,7 +119,11 @@ static void knob_turn(int k, int32_t d)
                  : &set.gen.fill;
         static const char *const N[4] = {"COMPLEXITY", "ANCHOR", "ROLL", "FILL"};
         *p = knob_f(*p, d, 0.02f, 0.0f, 1.0f);
-        say_int(N[k - EN_K1], (int32_t)(*p * 100.0f), "%");
+        {
+            char v[16];
+            knob_value(k - EN_K1, v); /* ROLL / FILL speak OFF at zero, like the footer */
+            app_say(N[k - EN_K1], v);
+        }
     } else {                             /* FX: the focused slot's three settings and its mix; CHAIN: each slot's
                                           * mix */
         if (ui.fx_chain)                 /* (SEL + K1, K2: slots 5 and 6, A-49i) */
