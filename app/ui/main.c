@@ -2254,7 +2254,7 @@ int app_sysex(const uint8_t *p, uint32_t n)
         demo_end();
     ui.idle_t = plat_ms();
     len = unpack7(p + 4, n - 4u > 600u ? 600u : n - 4u, u);
-    if (cmd == 10u) {                    /* IDENTITY: stable BLE address derived by fm1-base from this flash's factory UID.
+    if (cmd == 10u && len == 1u && u[0] == 0x49u) { /* IDENTITY: stable BLE address derived by fm1-base from this flash's factory UID.
                                           * Same six bytes the BLE peripheral advertises; read-only over USB MIDI. */
         const uint8_t *uid = plat_chip_uid();
         uint32_t g = 0x9E3779B9u, h;
@@ -2452,7 +2452,7 @@ int app_sysex(const uint8_t *p, uint32_t n)
         cu_reply(p[3], 0u, a, 4u);
         return 1;
     }
-    if (cmd == 9u || cmd == 10u) {       /* STATUS (and 10, MATHCORE's MCCTL until 6 Dec 2026: nothing done), any time */
+    if (cmd == 9u || cmd == 10u) {       /* STATUS (and 10's legacy MCCTL alias), any time; IDENTITY uses 10 + 'I' */
         uint8_t v[DEV_STATUS_BYTES];
         dev_status(v);
         cu_reply(p[3], 0u, v, DEV_STATUS_BYTES);
