@@ -1543,10 +1543,10 @@ static const char *foot_knob(uint32_t i, char *t)
     static const char *const KN_MIX_GROOVE[4] = {"SWING", "", "", ""};
     static const char *const KN_CHAN[4] = {"CHANNEL", "NOTES OUT", "CC OUT", "PC OUT"};
     static const char *const KN_LAYER[4] = {"LOOPS", "SHOTS", "HOLD", ""};
-    static const char *const KN_LINK[4] = {"DEVICE", "LINK", "ROLE", "AUTO"};
     static const char *const KN_LANE[4] = {"FILL", "ROTATE", "CLR / 4X4", "COPY"};
+    if (ui.page == PG_GLOBAL && ui.gpage == GP_LINK)
+        return 0;                       /* LINK is button-driven: SEL link/approve, HOME decline */
     const char *name = ui.page == PG_MIX && ui.mpage == 2u && !(ui.btn & 1u << B_SEL) ? KN_MIX_GROOVE[i]
-                       : ui.page == PG_GLOBAL && ui.gpage == GP_LINK ? KN_LINK[i]
                        : ui.page == PG_GLOBAL && ui.gpage == GP_SYS ? KN_SYS[i]
                        : ui.page == PG_GLOBAL && ui.gpage == GP_VOICES ? KN_LAYER[i]
                        : ui.page == PG_GLOBAL && ui.gpage == GP_CHAN ? KN_CHAN[i]
