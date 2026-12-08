@@ -2254,6 +2254,36 @@ int app_sysex(const uint8_t *p, uint32_t n)
         demo_end();
     ui.idle_t = plat_ms();
     len = unpack7(p + 4, n - 4u > 600u ? 600u : n - 4u, u);
+    if (cmd == 10u && len == 1u && u[0] == 0x49u) { /* IDENTITY: stable BLE address derived by fm1-base from this flash's factory UID.
+                                          * Same six bytes the BLE peripheral advertises; read-only over USB or BLE MIDI. */
+        const uint8_t *uid = plat_chip_uid();
+        uint32_t g = 0x9E3779B9u, h = 2166136261u;
+        uint8_t v[8], valid = uid != 0;
+        if (valid) {
+            for (i = 1u; i < 16u; i++) if (uid[i] != uid[0]) break;
+            if (i >= 16u) valid = 0u;     /* plat_uid_hash16: all-equal factory ID bytes mean unavailable */
+        }
+        if (!valid) {
+            cu_reply(p[3], 5u, 0, 0u);     /* this hardware has no stable factory identity */
+            return 1;
+        }
+        for (i = 0; i < 16u; i++) {
+            h = (h ^ uid[i]) * 16777619u; /* fm1-base plat_uid_hash16: FNV-1a */
+            g = (g ^ uid[i]) * 2246822519u; /* fm1-base device/bt_own.c own_addr() */
+        }
+        h ^= h >> 16;
+        h &= 0xFFFFu;
+        v[0] = 1u;                         /* identity protocol version */
+        v[1] = 6u;                         /* address byte count */
+        v[2] = (uint8_t)h;
+        v[3] = (uint8_t)(h >> 8);
+        v[4] = (uint8_t)g;
+        v[5] = (uint8_t)(g >> 8);
+        v[6] = (uint8_t)(g >> 16);
+        v[7] = (uint8_t)((g >> 24) | 0xC0u);
+        cu_reply(p[3], 0u, v, sizeof v);
+        return 1;
+    }
     if (cmd == 15u) {                    /* GETSND (INFO version 10, docs/PRD_PACKS.md §3.5) {offset, count <= 256} ->
                                           * {offset, bytes}: the sound a pack carries, FXCH then SLCE as the user has
                                           * them (a take playing back: theirs, not the take's), any time */
@@ -2428,7 +2458,7 @@ int app_sysex(const uint8_t *p, uint32_t n)
         cu_reply(p[3], 0u, a, 4u);
         return 1;
     }
-    if (cmd == 9u || cmd == 10u) {       /* STATUS (and 10, MATHCORE's MCCTL until 6 Dec 2026: nothing done), any time */
+    if (cmd == 9u || cmd == 10u) {       /* STATUS (and 10's legacy MCCTL alias), any time; IDENTITY uses 10 + 'I' */
         uint8_t v[DEV_STATUS_BYTES];
         dev_status(v);
         cu_reply(p[3], 0u, v, DEV_STATUS_BYTES);
@@ -2528,7 +2558,7 @@ int app_link_sysex(const uint8_t *p, uint32_t n, uint32_t from)
         if (unpack7(p + 4u, n - 4u, sysex_buf) < 8u || rd32(sysex_buf + 4u) > 128u)
             return 1;                 /* keep one reply below the BLE MIDI queue limit */
     }
-    if (cmd != 1u && cmd != 5u && cmd != 7u && cmd != 9u && cmd != 15u)
+    if (cmd != 1u && cmd != 5u && cmd != 7u && cmd != 9u && cmd != 10u && cmd != 15u)
         return 1;
     cu_reply_to = from;
     handled = app_sysex(p, n);
