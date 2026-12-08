@@ -8,7 +8,7 @@ Status: revised product direction · Repository: `profikid/fm1-break-choppah`
 Laurens's call, from the firmware, the site, the pack format and the hub. Its Slice Map stays. EDIT becomes the
 session editor: [PRD_TAKE_EDITOR.md](PRD_TAKE_EDITOR.md).
 
-**Proposed:** [The Layer — overlay loops and one-shots on ARP](PRD_LAYER.md) · v0.1 · 26 Nov 2026
+**Implemented feature specification:** [The Layer — overlay loops and one-shots on ARP](PRD_LAYER.md) · v0.1 · 26 Nov 2026. Firmware implementation state and remaining device checks are tracked in [STATUS.md](STATUS.md); the feature PRD is not a roadmap-only proposal.
 
 **Removed 6 Dec 2026:** the 2.0 fills (Fills & Section Transitions, and its phase 2, MATHCORE Transitions): it didn't work out (Laurens's call). The HOME part, the built-in fills, the bridge on a break change, the pack's FILL chunk and the hub's Fills box are gone; their settings bytes are reserved. The black keys' FILL kind (a MATHCORE scene once), a CUT shot as a break fill, the GENERATOR's FILL and SEQ's lane FILL stay.
 
