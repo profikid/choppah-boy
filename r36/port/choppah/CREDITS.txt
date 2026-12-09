@@ -1,4 +1,4 @@
-CHOPPAH BOY 0.5 (CHOPPAH for R36 / PortMaster)
+CHOPPAH BOY 0.5 (PortMaster port and handheld redefinition of CHOPPAH)
 
 CHOPPAH (FM-1 firmware): Laurens Profittlich - github.com/profikid/fm1-break-choppah - MPL-2.0
 fm1-base (the FM-1 platform and its simulator) - MPL-2.0

@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: MPL-2.0 */
-/* CHOPPAH R36: the R36 menu (SELECT + START held together; Esc on a keyboard), part of main.c's unity build.
- * CHOPPAH keeps playing under it: save in the middle of a set. D-pad to move, A to pick, B back, left / right to
+/* CHOPPAH BOY: the R36 menu (SELECT + START held together; Esc on a keyboard), part of main.c's unity build.
+ * Audio keeps playing under it: save in the middle of a set. D-pad to move, A to pick, B back, left / right to
  * change a setting. */
 
 enum { MN_MAIN, MN_SAVE, MN_LOAD, MN_CONFIRM, MN_MAP };
@@ -166,7 +166,7 @@ static void menu_press(int p)
                 mn_change(1);
                 break;
             case MI_QUIT:
-                mn_confirm(3, 0, "QUIT CHOPPAH?", "AN AUTOSAVE KEEPS WHAT IS PLAYING NOW");
+                mn_confirm(3, 0, "QUIT CHOPPAH BOY?", "AN AUTOSAVE KEEPS WHAT IS PLAYING NOW");
                 break;
             }
         } else if (mn_page == MN_SAVE) {
@@ -207,7 +207,7 @@ static void menu_row(int x, int y, int w, int h, int sel, const char *a, const c
         text_fit(1, si, x + w - h / 3, y + (h - font_of(1, si)->h) / 2 - (c && c[0] ? h / 7 : 0), w * 45 / 100 - h / 2,
                  b, sel ? COL_BG : COL_AMB, 2);
 }
-static void menu_draw(void)                /* a page of its own, under the transport (CHOPPAH plays on) */
+static void menu_draw(void)                /* a page of its own, under the transport (the instrument plays on) */
 {
     int W = g_w, x = UX(12), w = W - UX(24), y = UY(60), rows, rh = UY(52), h, i, n = mn_count(), ts = FS(22);
     char t[96], v[64];
@@ -235,10 +235,10 @@ static void menu_draw(void)                /* a page of its own, under the trans
         text_fit(1, FS(20), W / 2, y + h / 2 + rh / 2, w - 20, "A  YES        B  NO", COL_HI, 1);
         return;
     }
-    snprintf(t, sizeof t, "%s", mn_page == MN_MAIN ? "CHOPPAH R36" : mn_page == MN_SAVE ? "SAVE TO SLOT" : "LOAD");
+    snprintf(t, sizeof t, "%s", mn_page == MN_MAIN ? "CHOPPAH BOY" : mn_page == MN_SAVE ? "SAVE TO SLOT" : "LOAD");
     text(1, ts, x + rh / 3, y + (rh - font_of(1, ts)->h) / 2, t, COL_HI, 0);
     text(0, FS(16), x + w - rh / 3, y + (rh - font_of(0, FS(16))->h) / 2,
-         mn_page == MN_MAIN ? "CHOPPAH " CH_VERSION " / R36 " R36_VERSION : "", COL_GRAY, 2);
+         mn_page == MN_MAIN ? "CHOPPAH BOY " CH_VERSION " / R36 " R36_VERSION : "", COL_GRAY, 2);
     fill(x, y + rh - 1, w, 1, COL_LINE);
     if (mn_sel < mn_top)
         mn_top = mn_sel;

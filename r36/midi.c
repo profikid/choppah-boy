@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: MPL-2.0 */
-/* CHOPPAH R36: MIDI in from a controller (part of main.c's unity build). Linux's raw MIDI device (/dev/snd/midiC*D*,
+/* CHOPPAH BOY: MIDI in from a controller (part of main.c's unity build). Linux's raw MIDI device (/dev/snd/midiC*D*,
  * no ALSA library: the bytes as they come), looked for every 2 s while there is none, so a controller can be plugged
  * in at any time; CHOPPAH_MIDI_DEV names another file (a FIFO for tests). A message learnt on the MIDI MAPPING page
  * does its action (input.c's mm[]); every other one goes to CHOPPAH as the FM-1's USB MIDI, so its own map (GLOBAL >

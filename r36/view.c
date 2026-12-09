@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: MPL-2.0 */
-/* CHOPPAH R36: the screen (part of main.c's unity build). CHOPPAH's engine and its pages' logic run unchanged; this
+/* CHOPPAH BOY: the screen (part of main.c's unity build). CHOPPAH's engine and its pages' logic run unchanged; this
  * draws what they hold, sharp at the panel's own resolution, instead of the FM-1's 240x240 picture:
  *
  *   the transport    play / stop, the break, the pattern, the tempo, the two bars' beats

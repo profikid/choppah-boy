@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: MPL-2.0 */
-/* CHOPPAH R36: the FM-1's flash in a file, save slots and autosave (part of main.c's unity build).
+/* CHOPPAH BOY: the FM-1's flash in a file, save slots and autosave (part of main.c's unity build).
  *
  * state.bin is the FM-1's flash: the store's objects (settings, patterns, the pack's state...) and the data area
  * (the pack's breaks, the recordings). It is written whenever the firmware writes its flash (SAVE, a pack coming in),

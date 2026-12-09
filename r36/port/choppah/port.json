@@ -1,16 +1,16 @@
 {
  "version": 3,
- "name": "choppah.zip",
+ "name": "choppah-boy.zip",
  "items": [
-  "choppah.sh",
+  "choppah-boy.sh",
   "choppah"
  ],
  "attr": {
-  "title": "CHOPPAH",
+  "title": "CHOPPAH BOY",
   "porter": [
    "Kim Schultz"
   ],
-  "desc": "CHOPPAH, the live breakbeat instrument for the M-VAVE FM-1 by Laurens Profittlich, running its own firmware on your handheld: 16-slice breaks, FX chain, split, arp, sequencer, recorder. Made for 720x720 (FM-1 screen at 2x with the pad map and button lights), adapts from 240x240 to 1920x1080. Sample editor to cut your own breaks into a pack, 8 save slots and timed autosaves. Port: Kim Schultz - @kimschultz.jpg - kimschultz.com.br",
+  "desc": "CHOPPAH BOY is a PortMaster port and handheld redefinition of CHOPPAH by Laurens Profittlich. It brings the live breakbeat instrument to Linux handhelds with gamepad controls, adaptive screens, the original break engine, FX, split, arp, sequencer and recorder. Cut your own samples into packs; use 8 save slots and timed autosaves. Built for the R36 Ultra at 720x720; adapts from 240x240 to 1920x1080. Port: Kim Schultz - @kimschultz.jpg - kimschultz.com.br",
   "genres": [
    "music"
   ],
@@ -21,6 +21,6 @@
   "arch": [
    "aarch64"
   ],
-  "inst": "Launch and play. Hold SELECT for the pages, START to navigate, both for the R36 menu (save, load, sample editor, quit). Put WAV, MP3 or FLAC files in ports/choppah/samples or roms/music to cut your own breaks."
+  "inst": "Launch CHOPPAH BOY and play. Hold SELECT for pages, START to navigate, both for the R36 menu (save, load, sample editor, quit). Put WAV, MP3 or FLAC files in ports/choppah/samples or roms/music to cut your own breaks."
  }
 }

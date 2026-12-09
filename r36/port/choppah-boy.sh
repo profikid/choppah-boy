@@ -1,6 +1,6 @@
 #!/bin/bash
-# PORTMASTER: choppah.zip, choppah.sh
-# CHOPPAH R36 -- Laurens Profittlich's FM-1 breakbeat instrument, ported to 720x720 handhelds by Kim Schultz.
+# PORTMASTER: choppah-boy.zip, choppah-boy.sh
+# CHOPPAH BOY -- PortMaster port and handheld redefinition of Laurens Profittlich's CHOPPAH instrument.
 XDG_DATA_HOME=${XDG_DATA_HOME:-$HOME/.local/share}
 if [ -d "/opt/system/Tools/PortMaster/" ]; then controlfolder="/opt/system/Tools/PortMaster"
 elif [ -d "/opt/tools/PortMaster/" ]; then controlfolder="/opt/tools/PortMaster"
@@ -14,7 +14,7 @@ GAMEDIR="/$directory/ports/choppah"
 BINARY="choppah.${DEVICE_ARCH}"
 cd "$GAMEDIR"
 > "$GAMEDIR/log.txt" && exec > >(tee "$GAMEDIR/log.txt") 2>&1
-echo "== choppah launcher == $(date)"
+echo "== CHOPPAH BOY launcher == $(date)"
 echo "CFW=${CFW_NAME} ${CFW_VERSION} device=${DEVICE_NAME} panel=${DISPLAY_WIDTH}x${DISPLAY_HEIGHT}"
 
 # The pad by PHYSICAL position from the firmware's own map (A = east, B = south, X = north, Y = west).
@@ -33,7 +33,7 @@ mkdir -p "$CHOPPAH_DATA" "$CHOPPAH_SAMPLES"
 export SDL_GAMECONTROLLERCONFIG="$sdl_controllerconfig"
 
 $ESUDO chmod +x "$GAMEDIR/$BINARY"
-# No gptokeyb: its SELECT+START kill switch is CHOPPAH's GLOBAL. Quit from the menu (hold SELECT).
+# No gptokeyb: SELECT+START is reserved for the R36 menu. Quit from there (hold SELECT).
 pm_platform_helper "$GAMEDIR/$BINARY"
 ./"$BINARY"
 echo "[launcher] exit $?"
