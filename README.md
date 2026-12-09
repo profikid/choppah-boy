@@ -1,3 +1,5 @@
+> **CHOPPAH BOY 0.5:** this repo carries the handheld port (R36 Ultra / PortMaster, desktop SDL2) in [`r36/`](r36/README.md). The firmware below is CHOPPAH as it is.
+
 # CHOPPAH: a live breakbeat instrument for the M-VAVE FM-1
 
 ![CHOPPAH: Amen chopper for the FM-1](docs/img/choppah-banner.png)

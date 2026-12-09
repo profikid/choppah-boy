@@ -1,0 +1,10 @@
+CHOPPAH BOY 0.5 (CHOPPAH for R36 / PortMaster)
+
+CHOPPAH (FM-1 firmware): Laurens Profittlich - github.com/profikid/fm1-break-choppah - MPL-2.0
+fm1-base (the FM-1 platform and its simulator) - MPL-2.0
+R36 / PortMaster port, adaptive layout, sample editor, saves: Kim Schultz - @kimschultz.jpg - kimschultz.com.br
+Bug reports: Instagram @kimschultz.jpg
+
+Barlow Semi Condensed font: SIL Open Font License (LICENSE-Barlow-OFL.txt)
+dr_wav, dr_mp3, dr_flac: David Reid, public domain / MIT-0
+SDL2: zlib licence

@@ -1,0 +1,26 @@
+{
+ "version": 3,
+ "name": "choppah.zip",
+ "items": [
+  "choppah.sh",
+  "choppah"
+ ],
+ "attr": {
+  "title": "CHOPPAH",
+  "porter": [
+   "Kim Schultz"
+  ],
+  "desc": "CHOPPAH, the live breakbeat instrument for the M-VAVE FM-1 by Laurens Profittlich, running its own firmware on your handheld: 16-slice breaks, FX chain, split, arp, sequencer, recorder. Made for 720x720 (FM-1 screen at 2x with the pad map and button lights), adapts from 240x240 to 1920x1080. Sample editor to cut your own breaks into a pack, 8 save slots and timed autosaves. Port: Kim Schultz - @kimschultz.jpg - kimschultz.com.br",
+  "genres": [
+   "music"
+  ],
+  "rtr": true,
+  "exp": true,
+  "runtime": null,
+  "reqs": [],
+  "arch": [
+   "aarch64"
+  ],
+  "inst": "Launch and play. Hold SELECT for the pages, START to navigate, both for the R36 menu (save, load, sample editor, quit). Put WAV, MP3 or FLAC files in ports/choppah/samples or roms/music to cut your own breaks."
+ }
+}
