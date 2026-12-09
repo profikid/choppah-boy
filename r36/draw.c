@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: MPL-2.0 */
-/* CHOPPAH R36: drawing: colours, rectangles, shapes, the fonts (part of main.c's unity build).
+/* CHOPPAH BOY: drawing: colours, rectangles, shapes, the fonts (part of main.c's unity build).
  * The pack's theme is CHOPPAH's: the FM-1's palette (gfx.c pal[], th_bg) colours everything. */
 #include "r36_font.h"
 

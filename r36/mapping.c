@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: MPL-2.0 */
-/* CHOPPAH R36: R36 MENU > BUTTON MAPPING and MIDI MAPPING (part of main.c's unity build, after menu.c).
+/* CHOPPAH BOY: R36 MENU > BUTTON MAPPING and MIDI MAPPING (part of main.c's unity build, after menu.c).
  *
  * BUTTON MAPPING: every layer (PLAY, HOLD R1, HOLD L1, HOLD L1 + R1, HOLD SELECT, HOLD START, and the quick taps of
  * START and SELECT), every button's action. Conflicts are refused, never kept:
@@ -9,7 +9,7 @@
  *     go with it, before it happens;
  *   - SELECT + START is the R36 menu, always (not on the page: nothing can take it).
  * MIDI MAPPING: learn a note or a CC from a controller, then pick its action (any of the buttons', K1-K4 following a
- * CC). A message learnt twice asks first. What isn't learnt goes to CHOPPAH's own MIDI map.
+ * CC). A message learnt twice asks first. What isn't learnt goes to the FM-1's built-in MIDI map.
  * Every change is written to mapping.conf at once. */
 
 enum { MPM_LIST, MPM_PICK, MPM_ASK, MPM_LEARN };
@@ -373,7 +373,7 @@ static void mp_press(int p)
             if (mp_row > 0) {
                 char t[48];
                 mm_text(mm[mp_row - 1].type, mm[mp_row - 1].ch, mm[mp_row - 1].num, t, sizeof t);
-                mp_ask(5, "DELETE IT?", t, "IT GOES BACK TO CHOPPAH'S OWN MIDI MAP");
+                mp_ask(5, "DELETE IT?", t, "IT GOES BACK TO THE FM-1'S MIDI MAP");
             }
         } else if (!(mp_ly != MP_TAPS && mp_held_here(mp_ly, mp_btn(mp_row))))
             mp_assign((act_t){AK_NONE, 0, 0, 0});
@@ -516,7 +516,7 @@ static void mp_draw(void)
             if (k == 0) {
                 text(1, FS(19), x0 + UX(14), ry + (rh - font_of(1, FS(19))->h) / 2, "+  LEARN A NEW ONE", sel ? COL_BG : COL_HI, 0);
                 text(0, FS(14), x0 + w - UX(14), ry + (rh - font_of(0, FS(14))->h) / 2,
-                     n_mm ? "" : "NOTHING LEARNT YET: ALL OF IT GOES TO CHOPPAH'S OWN MAP", sel ? COL_BG : COL_GRAY, 2);
+                     n_mm ? "" : "NOTHING LEARNT YET: ALL OF IT GOES TO THE FM-1'S MAP", sel ? COL_BG : COL_GRAY, 2);
                 continue;
             }
             {
@@ -525,7 +525,7 @@ static void mp_draw(void)
                 mm_text(m->type, m->ch, m->num, t, sizeof t);
                 text_fit(1, FS(18), x0 + UX(14), ry + UY(6), w / 2 - UX(20), t, sel ? COL_BG : COL_WHITE, 0);
                 if (own[0]) {
-                    snprintf(t, sizeof t, "INSTEAD OF CHOPPAH'S %s", own);
+                    snprintf(t, sizeof t, "INSTEAD OF THE FM-1'S %s", own);
                     text_fit(0, FS(13), x0 + UX(14), ry + rh - font_of(0, FS(13))->h - UY(5), w / 2 - UX(20), t,
                              sel ? COL_BG : COL_DIM, 0);
                 }
@@ -536,7 +536,7 @@ static void mp_draw(void)
         }
         y = UY(648);
         fill(x0, y, w, 1, COL_LINE);
-        text_fit(0, FS(14), x0, y + UY(10), w, "NOT LEARNT HERE: CHOPPAH'S OWN MAP (GLOBAL > MIDI): SLICES ON NOTES 48-63, "
+        text_fit(0, FS(14), x0, y + UY(10), w, "NOT LEARNT HERE: FM-1'S BUILT-IN MAP (GLOBAL > MIDI): SLICES ON NOTES 48-63, "
                  "PADS 64-74, K1-K4 ON CC 20-23, THE CLOCK", COL_GRAY, 0);
         text_fit(0, FS(14), x0, y + UY(32), w, "ONE MESSAGE, ONE ACTION: LEARNING ONE THAT IS USED ASKS FIRST.", COL_GRAY, 0);
         if (mp_mode == MPM_LEARN) {

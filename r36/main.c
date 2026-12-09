@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: MPL-2.0 */
-/* CHOPPAH on Linux handhelds (PortMaster; made for the R36 Ultra's 720x720 panel) and desktops.
+/* CHOPPAH BOY: a PortMaster handheld redefinition of CHOPPAH, also available on desktop.
  *
  * The firmware itself runs unchanged: fm1-base's host simulator (base/host/plat_host.c, the whole app against a
  * simulated FM-1, as choppah.app's browser emulator runs it) is compiled in here with PLAT_WEB (no script, no main),
@@ -229,7 +229,7 @@ int main(int argc, char **argv)
         return 1;
     }
     paths();
-    r36_log("CHOPPAH R36 %s (firmware %s), data %s, samples %s", R36_VERSION, CH_VERSION, g_dir, g_samples);
+    r36_log("CHOPPAH BOY %s (FM-1 firmware %s), data %s, samples %s", R36_VERSION, CH_VERSION, g_dir, g_samples);
     prefs_load();
 
     /* the screen: the panel's own size on a handheld, a window on a desktop (CHOPPAH_RES=WxH: any size, to try) */
@@ -244,7 +244,7 @@ int main(int argc, char **argv)
             g_w = dm.w, g_h = dm.h;
         else if (have && dm.h < 820)
             g_w = g_h = dm.h * 85 / 100;
-        g_win = SDL_CreateWindow("CHOPPAH", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, g_w, g_h,
+        g_win = SDL_CreateWindow("CHOPPAH BOY", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, g_w, g_h,
                                  SDL_WINDOW_SHOWN | (full ? SDL_WINDOW_FULLSCREEN_DESKTOP : SDL_WINDOW_RESIZABLE));
         if (!g_win) {
             fprintf(stderr, "window: %s\n", SDL_GetError());

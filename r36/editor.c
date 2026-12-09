@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: MPL-2.0 */
-/* CHOPPAH R36: the sample editor (R36 menu > SAMPLE EDITOR; part of main.c's unity build).
+/* CHOPPAH BOY: the sample editor (R36 menu > SAMPLE EDITOR; part of main.c's unity build).
  *
  * Your own samples into CHOPPAH's pack, cut to fit the engine: a CHOPPAH break is two bars, cut into sixteen slices
  * (an eighth each: the white keys), mono, at 22.05 kHz or less, levelled like the built-in ones. Here you
@@ -434,7 +434,7 @@ static int se_to_pack(void)
     free(x);
     if (!y || !m || m > CH_PCM_MAX) {
         free(y);
-        toast("TOO LONG FOR CHOPPAH");
+        toast("TOO LONG FOR CHOPPAH BOY");
         return -1;
     }
     memset(&b, 0, sizeof b);
@@ -497,7 +497,7 @@ static void se_send(void)                 /* the pack into CHOPPAH: its flash, t
     state_save(1);
     g_state_frozen = 1;
     g_restart = g_quit = 1;
-    toast("PACK SENT: CHOPPAH STARTS AGAIN");
+    toast("PACK SENT: CHOPPAH BOY RESTARTS");
 }
 
 /* -------------------------------------------------------------------------------------------------- FILES --- */
@@ -660,7 +660,7 @@ enum { TL_REV, TL_MUTE, TL_GAIN, TL_SNAPSTART, TL_GRID, TL_HITS, TL_BPM, TL_X2, 
        TL_FADE, TL_NAME, TL_QUALITY, TL_N };
 static const char *const TL_LABEL[TL_N] = {"REVERSE SLICE", "MUTE SLICE", "SLICE GAIN", "START ON THE HIT",
                                           "SLICES ON AN EVEN GRID", "SLICES ON THE HITS", "TEMPO", "TEMPO X2",
-                                          "TEMPO / 2", "ONE BAR, PLAYED TWICE", "LEVEL LIKE CHOPPAH'S BREAKS",
+                                          "TEMPO / 2", "ONE BAR, PLAYED TWICE", "LEVEL LIKE FACTORY BREAKS",
                                           "FADE THE EDGES", "NAME", "PACK QUALITY"};
 static int se_slice(void) { return se.cur >= ED_SLICES ? ED_SLICES - 1 : se.cur; }
 static void se_move(int32_t d)            /* the marker selected, d samples */
@@ -797,7 +797,7 @@ static void editor_press(int p)
             if (pack_dirty)
                 se_send();
             else
-                toast("CHOPPAH HAS THIS PACK ALREADY");
+                toast("CHOPPAH BOY HAS THIS PACK ALREADY");
             return;
         }
         if (p == P_SELECT) {
@@ -1021,7 +1021,7 @@ static void editor_draw(void)
                          W - 2 * pad - rh, nm, e == se.sel ? COL_BG : nm[strlen(nm) - 1] == '/' ? COL_AMB : COL_WHITE, 0);
             }
             help(pad, H - hh + (hh - font_of(0, ss)->h) / 2, W - 2 * pad, ss,
-                 "A OPEN   B UP / LEAVE   Y SAMPLES / MUSIC   X BACK TO THE EDIT   L1 R1 PACK   SELECT CHOPPAH");
+                 "A OPEN   B UP / LEAVE   Y SAMPLES / MUSIC   X BACK TO THE EDIT   L1 R1 PACK   SELECT CHOPPAH BOY");
         } else {
             uint32_t used = pack_used(), cap = pack_cap(0) + pack_cap(1);
             int bw = W - 2 * pad;
@@ -1029,7 +1029,7 @@ static void editor_draw(void)
             fill(pad, y0, (int)((uint64_t)bw * (used < cap ? used : cap) / cap), rh / 3, pack_split() < 0 ? COL_WARN : COL_HI);
             fill(pad + (int)((uint64_t)bw * pack_cap(0) / cap), y0 - 2, 2, rh / 3 + 4, COL_BG);
             y0 += rh / 2;
-            text(0, ss, pad, y0, "YOUR BREAKS COME FIRST, THEN CHOPPAH'S OWN SIX", COL_GRAY, 0);
+            text(0, ss, pad, y0, "YOUR BREAKS FIRST, THEN THE SIX FACTORY BREAKS", COL_GRAY, 0);
             y0 += font_of(0, ss)->h + pad / 2;
             rows = (H - y0 - hh - pad) / rh;
             if (!pack_n)
@@ -1049,7 +1049,7 @@ static void editor_draw(void)
                 text(0, si, W - pad - rh / 3, y + (rh - font_of(0, si)->h) / 2, t, sel ? COL_BG : COL_GRAY, 2);
             }
             help(pad, H - hh + (hh - font_of(0, ss)->h) / 2, W - 2 * pad, ss,
-                 "A EDIT   Y HEAR   X DELETE   L2 R2 MOVE   START SEND TO CHOPPAH   B LEAVE");
+                 "A EDIT   Y HEAR   X DELETE   L2 R2 MOVE   START SEND TO CHOPPAH BOY   B LEAVE");
         }
     } else if (se.src) {
         /* EDIT: the whole file, the region zoomed, the slices; a strip of values; the tools on top when open */
@@ -1209,7 +1209,7 @@ static void editor_draw(void)
     }
     if (se.ask) {                         /* a question over it all */
         static const char *const Q[4][2] = {{"", ""},
-                                            {"SEND THE PACK TO CHOPPAH NOW?", "A SEND (CHOPPAH STARTS AGAIN)   X DISCARD THE CHANGES   B KEEP EDITING"},
+                                            {"SEND PACK TO CHOPPAH BOY?", "A SEND (RESTART)   X DISCARD CHANGES   B KEEP EDITING"},
                                             {"DELETE THIS BREAK FROM THE PACK?", "A DELETE   B KEEP IT"},
                                             {"LEAVE WITHOUT PUTTING IT IN THE PACK?", "A LEAVE (THE EDIT IS LOST)   B STAY"}};
         int w = W * 86 / 100, h = H / 4, x = (W - w) / 2, y = (H - h) / 2;

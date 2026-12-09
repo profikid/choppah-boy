@@ -1,8 +1,8 @@
-# CHOPPAH R36: the FM-1 firmware run in fm1-base's simulator, in an adaptive SDL2 window (PortMaster, desktop).
+# CHOPPAH BOY: PortMaster port and handheld redefinition of CHOPPAH, built around its source firmware.
 #
 #   make host       desktop build      build/choppah.host       (Homebrew / distro SDL2: sdl2-config)
 #   make aarch64    handheld binary    build/choppah.aarch64    (zig cc, glibc 2.29, SDL2 from CROSS)
-#   make port       PortMaster zip     dist/choppah-r36-<v>.zip
+#   make port       PortMaster zip     dist/choppah-boy-<v>.zip
 #   make sd         copy the port onto the SD card (SDCARD=...)
 #
 # Run from r36/. The firmware's generated headers (app/build/gen) come from `base/tools/build.py app --host` once.
@@ -46,20 +46,20 @@ build/choppah.aarch64: $(SRC) $(O2SRC) $(GEN)/r36_font.h
 
 port: build/choppah.aarch64
 	rm -rf build/port && mkdir -p build/port/choppah dist
-	cp port/choppah.sh build/port/
+	cp port/choppah-boy.sh build/port/
 	cp build/choppah.aarch64 port/choppah/* build/port/choppah/
 	cp $(ROOT)/LICENSE build/port/choppah/LICENSE-CHOPPAH-MPL2.txt
 	cp $(BASE)/assets/fonts/Barlow-OFL.txt build/port/choppah/LICENSE-Barlow-OFL.txt
 	mkdir -p build/port/choppah/samples
-	chmod 755 build/port/choppah.sh build/port/choppah/choppah.aarch64
-	cd build/port && rm -f ../../dist/choppah-boy-$(VERSION).zip && zip -qr ../../dist/choppah-boy-$(VERSION).zip choppah.sh choppah
+	chmod 755 build/port/choppah-boy.sh build/port/choppah/choppah.aarch64
+	cd build/port && rm -f ../../dist/choppah-boy-$(VERSION).zip && zip -qr ../../dist/choppah-boy-$(VERSION).zip choppah-boy.sh choppah
 	@ls -l dist/choppah-boy-$(VERSION).zip
 
 sd: port
-	cp -X build/port/choppah.sh "$(SDCARD)/"
+	cp -X build/port/choppah-boy.sh "$(SDCARD)/"
 	mkdir -p "$(SDCARD)/choppah"
 	cp -RX build/port/choppah/ "$(SDCARD)/choppah/"
-	find "$(SDCARD)/choppah" -name "._*" -delete; rm -f "$(SDCARD)/._choppah.sh" "$(SDCARD)/._choppah"; sync
+	find "$(SDCARD)/choppah" -name "._*" -delete; rm -f "$(SDCARD)/choppah.sh" "$(SDCARD)/._choppah.sh" "$(SDCARD)/._choppah-boy.sh" "$(SDCARD)/._choppah"; sync
 
 clean:
 	rm -rf build dist

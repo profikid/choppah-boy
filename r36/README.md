@@ -1,8 +1,8 @@
 # CHOPPAH BOY 0.5
 
-**CHOPPAH on your handheld.** Laurens Profittlich's live breakbeat instrument for the M-VAVE FM-1, running its
-own firmware on Linux handhelds (PortMaster) and on the desktop. Made on the R36 Ultra (720x720); it adapts to
-any screen from 240x240 to 1920x1080.
+**A PortMaster port and handheld redefinition of CHOPPAH by Kim Schultz.** CHOPPAH BOY brings Laurens Profittlich's
+live breakbeat instrument to Linux handhelds, reshaping its screen, controls and performance flow for gamepads.
+Built for the R36 Ultra (720x720), it adapts to displays from 240x240 to 1920x1080 and also runs on desktop.
 
 ![HOME at 720x720](docs/main_720x720.png)
 
@@ -34,20 +34,21 @@ any screen from 240x240 to 1920x1080.
 
 ## What it is
 
-CHOPPAH turns the FM-1 into a hands-on breakbeat instrument: a break cut into 16 slices you play live, effect pads,
-a six-slot FX chain, the split (two breaks, one bar each), an arpeggiator and pack layer, a step sequencer,
-a recorder and a session editor. The [main README](../README.md) and CHOPPAH's manual describe the instrument itself.
+The original CHOPPAH is a live breakbeat instrument: breaks cut into 16 slices, effect pads, a six-slot FX chain,
+split, arpeggiator and pack layer, step sequencer, recorder and session editor. CHOPPAH BOY is its PortMaster port,
+reworked for handheld screens and gamepad performance. The [main README](../README.md) and
+[original CHOPPAH manual](../app/docs/MANUAL.md) describe the source instrument.
 
-CHOPPAH BOY is **not a remake**. The FM-1 firmware (`app/`) runs unchanged inside fm1-base's simulator, so it
-sounds and behaves like an FM-1: same engine, same breaks, same patterns, same saves. What this port adds is
-everything around it: a screen built for a handheld, full control from a gamepad, button and MIDI mapping, a
-sample editor and save slots.
+CHOPPAH BOY keeps CHOPPAH's original sound engine and musical behavior, then rebuilds the experience for
+PortMaster handhelds: adaptive page layouts, layered controls, button and MIDI mapping, a sample editor, and save
+slots with autosaves.
 
 ## Install
 
 1. Download `choppah-boy-<version>.zip` from the releases.
-2. Unzip it into your ports folder (`roms/ports/`). You get `choppah.sh` and a `choppah/` folder.
-3. Start **CHOPPAH** from Ports.
+2. Unzip it into your ports folder (`roms/ports/`). You get `choppah-boy.sh` and the existing `choppah/`
+   data folder, which keeps saves and samples in place when upgrading.
+3. Start **CHOPPAH BOY** from Ports.
 
 Needs an aarch64 handheld with PortMaster. Made and tested on the R36 Ultra with ROCKNIX. The launcher reads the
 firmware's own button map on ROCKNIX; on other firmwares the pad opens as an SDL game controller (by position).
@@ -58,20 +59,20 @@ To use your own breaks, put WAV, MP3 or FLAC files in `ports/choppah/samples/` (
 
 ## Features
 
-- **The real CHOPPAH engine:** the FM-1 firmware itself, sample for sample, at 44.1 kHz.
+- **The original break engine:** CHOPPAH's source firmware, sample for sample, at 44.1 kHz.
 - **A handheld screen for every page:** HOME, FX, MIXER, TAP, ARP, SEQ, EDIT, GLOBAL, each redrawn for a big
-  screen, with what CHOPPAH shows on its own 240x240 screen kept.
+  screen while retaining the firmware's original 240x240 page view where useful.
 - **Button cheat sheet** at the bottom of the screen. It always shows what each button does in the layer you are
   holding, and changes the moment you hold one. Choose ALWAYS or only while a layer is held.
-- **Full control from the gamepad:** every FM-1 key, button and knob is reachable through the layers below. Nothing
-  needs a touch screen, keyboard or mouse.
+- **Full control from the gamepad:** every instrument key, button and knob is reachable through the layers below.
+  Nothing needs a touch screen, keyboard or mouse.
 - **Layers:** hold R1, hold L1, hold both, hold SELECT, hold START. Quick presses of START and SELECT have their
   own actions.
-- **Sticks are the knobs K1-K4,** always. Hold a slice or pad and turn them to tune it, as on the FM-1.
+- **Sticks are the knobs K1-K4,** always. Hold a slice or pad and turn them to tune it, as in CHOPPAH.
 - **Button mapping** for every layer, with **no conflicts possible**.
-- **MIDI:** USB controllers found by themselves, CHOPPAH's own MIDI map out of the box, and MIDI learn on top.
+- **MIDI:** USB controllers found by themselves, CHOPPAH's built-in MIDI map, and MIDI learn on top.
 - **Adaptive layout** from 240x240 to 1920x1080, square, wide or tiny.
-- **Sample editor:** cut your own files into 16-slice breaks and send them into CHOPPAH as a pack.
+- **Sample editor:** cut your own files into 16-slice breaks and load them into CHOPPAH BOY as a pack.
 - **8 save slots and timed autosaves** that never overwrite your slots. Quitting keeps where you were.
 - **Light on the R36:** the screen is redrawn only when something changes.
 
@@ -80,7 +81,7 @@ To use your own breaks, put WAV, MP3 or FLAC files in `ports/choppah/samples/` (
 - **Slices and pads sound the moment you press them.** No button that plays ever waits to see if it is a hold.
 - **START and SELECT** are the only tap-or-hold buttons: hold one and its layer is on at once; let go quickly
   (under a quarter second, nothing else pressed) and it does its tap.
-- **L2 is SEL**, CHOPPAH's shift, in every layer, so all of CHOPPAH's SEL combinations work.
+- **L2 is SEL**, the source instrument's shift, in every layer, so its SEL combinations work.
 - **The sticks are K1-K4:** left stick X = K1, Y = K2; right stick X = K3, Y = K4. With SELECT held the left stick
   is the volume.
 - **SELECT + START** held together always opens the R36 menu. Nothing can remap it, so you can never lock yourself out.
@@ -100,7 +101,7 @@ These are the defaults. Every layer except the two locked keys can be changed in
 | L2 | SEL |
 | L3 / R3 (click the sticks) | the break - / + |
 | START tap | REC |
-| SELECT tap | the next item (CHOPPAH's SELECT) |
+| SELECT tap | the next item (the source instrument's SELECT) |
 
 ### Hold R1: slices 9-16
 
@@ -139,13 +140,13 @@ The same eight buttons play slices 9-16.
 | Y | tap tempo |
 | X | SAVE |
 | A | UNDO / REDO |
-| B | FX slot on / off (CHOPPAH's SEL + FX) |
+| B | FX slot on / off (the source instrument's SEL + FX) |
 | L3 / R3 | pattern - / + |
 | SELECT | the R36 menu |
 
 ## The pages
 
-Every CHOPPAH page has its own handheld screen. The knob boxes K1-K4 sit under the page and show what each stick
+Every CHOPPAH BOY page has its own handheld screen. The knob boxes K1-K4 sit under the page and show what each stick
 turns right now; the cheat sheet sits under them.
 
 | Page | What you see |
@@ -163,7 +164,7 @@ turns right now; the cheat sheet sits under them.
 
 ## The R36 menu
 
-**SELECT + START.** CHOPPAH keeps playing under it.
+**SELECT + START.** CHOPPAH BOY keeps playing under it.
 
 RESUME · SAVE TO SLOT · LOAD · SAMPLE EDITOR · BUTTON MAPPING · MIDI MAPPING · AUTOSAVE · CHEAT SHEET · VOLUME · QUIT
 
@@ -195,7 +196,7 @@ D-pad moves, A picks, LEFT / RIGHT changes a value, B goes back.
 ![MIDI mapping](docs/p4_midi.png)
 
 **Plug and play.** Plug a USB MIDI controller in at any time; it is found by itself (checked every 2 seconds) and
-the page shows its name. Everything it sends goes to **CHOPPAH's own MIDI map**, as on the FM-1 (GLOBAL > MIDI):
+the page shows its name. Everything it sends goes to **CHOPPAH's built-in MIDI map** (GLOBAL > MIDI):
 
 | Message | Does |
 |---|---|
@@ -212,8 +213,8 @@ then pick the action. A knob can turn K1-K4 directly (**K FOLLOWS THE CC**); a n
 presses its action and lets go with the note off.
 
 - On a learnt one: **A** changes its action, **Y** learns its note or knob again, **X** deletes it.
-- Learning one that is already used asks before replacing it. A row tells you when it takes over one of CHOPPAH's
-  own notes ("INSTEAD OF CHOPPAH'S KICK").
+- Learning one that is already used asks before replacing it. A row tells you when it takes over one of the
+  firmware's notes (for example, "INSTEAD OF KICK").
 - The page shows the last message in, live. Up to 64 learnt messages.
 
 The controller is read straight from Linux's raw MIDI devices (`/dev/snd/midiC*D*`): no extra libraries.
@@ -232,12 +233,12 @@ The controller is read straight from Linux's raw MIDI devices (`/dev/snd/midiC*D
     name, pack quality (22.05 / 16 / 11.025 kHz).
   - START puts the break into the pack; B goes back.
 - **PACK:** up to 16 breaks. L2 / R2 move one, Y hears it, X removes it, A edits it. START sends the pack into
-  CHOPPAH, which starts again with your breaks first, as an FM-1 does after a pack install.
+  CHOPPAH BOY, which restarts with your breaks first, as CHOPPAH does after a pack install.
 
 ## Saves and autosaves
 
 - **8 save slots:** menu > SAVE TO SLOT. A save holds everything: settings, patterns, the pack, the layer
-  (the FM-1's whole flash).
+  (the source instrument's complete saved state).
 - **Autosaves:** menu > AUTOSAVE: off, every 2, 5, 10 or 15 minutes. One is also made on quit and before every
   load. They are named by date (`AUTOSAVE  TUE 08 DEC 2026  15:42`), never overwrite a slot, and the newest 12 are
   kept.
@@ -252,7 +253,7 @@ The controller is read straight from Linux's raw MIDI devices (`/dev/snd/midiC*D
 |---|---|
 | square and 4:3 (720x720, 640x480) | the square layout, page on top, cheat sheet under it |
 | 3:2 and wider (480x320, 1280x720, 1920x1080) | the page at full height, the cheat sheet as a column on the right |
-| under 300 pixels (240x240, 320x240) | CHOPPAH's own 240x240 screen, sharp, with the cheat sheet over it while a layer is held |
+| under 300 pixels (240x240, 320x240) | the original firmware page, sharp, with the cheat sheet over it while a layer is held |
 
 | 1280x720 | 240x240 |
 |---|---|
@@ -264,7 +265,7 @@ Everything lives in `ports/choppah/`:
 
 | File | What it is |
 |---|---|
-| `data/state.bin` | the FM-1's flash: what CHOPPAH remembers between starts |
+| `data/state.bin` | the instrument's saved state: what its firmware remembers between starts |
 | `data/saves/slotN.chsave`, `auto_*.chsave` | save slots and autosaves |
 | `data/r36.conf` | the port's settings: autosave, cheat sheet, volume, pack quality |
 | `data/mapping.conf` | button and MIDI mapping (written by the mapping pages; delete it for the defaults) |
@@ -380,15 +381,15 @@ CHOPPAH_SCRIPT="500:down=R2,1500:tap=SELECT,2500:shot=/tmp/home.bmp,4000:menu,50
 
 - `main.c` is a unity build: it includes the firmware's host platform (fm1-base's simulator, which includes
   CHOPPAH's `app.c` and all its pages) and then the port's files.
-- The FM-1 runs in its own thread, under one mutex; the main loop locks it, reads input and MIDI, draws, unlocks.
+- The source instrument runs in its own thread, under one mutex; the main loop locks it, reads input and MIDI, draws, unlocks.
   Audio goes through a ring buffer to SDL; underruns are counted in `log.txt`.
-- The port plays the FM-1 the way a person would: it presses its keys, buttons and knobs. That is why every
+- CHOPPAH BOY drives the original instrument core through its keys, buttons and knobs. That is why every
   CHOPPAH feature works and nothing in the engine had to change.
 - The pages read CHOPPAH's own state to draw; CHOPPAH's 240x240 screen is still drawn and used on tiny screens.
 
 | File | Does |
 |---|---|
-| `main.c` | startup, audio, the loop, the FM-1 thread |
+| `main.c` | startup, audio, the loop, the instrument thread |
 | `input.c` | the pad, the layers, the default map, `mapping.conf`, test mode |
 | `midi.c` | USB MIDI in, learnt messages, CHOPPAH's own map |
 | `view.c` | the pages, the layouts, the cheat sheet |
@@ -404,14 +405,14 @@ CHOPPAH_SCRIPT="500:down=R2,1500:tap=SELECT,2500:shot=/tmp/home.bmp,4000:menu,50
 - Only START and SELECT have separate quick-press actions. Giving one to a button that plays slices would make
   it wait, which costs timing, so it is left out on purpose.
 - ARP's PACK tab, EDIT's EVENT and REC items still show CHOPPAH's own screen, scaled. SPLIT and LOOP use HOME's view.
-- Bluetooth MIDI and LINK (pairing two FM-1s) need the FM-1's radio: use USB MIDI on the handheld.
+- Bluetooth MIDI and LINK (pairing two FM-1s) need the FM-1's radio, which the PortMaster handheld does not have; use USB MIDI.
 - USB MIDI has been tested with simulated messages; a real controller on the R36 still needs a test.
 
 ## Credits and licences
 
 - **CHOPPAH** (the FM-1 firmware, `app/`): Laurens Profittlich, [fm1-break-choppah](https://github.com/profikid/fm1-break-choppah), MPL-2.0
 - **fm1-base** (the FM-1 platform and its simulator, `base/`): [fm1-base](https://github.com/charlesvestal/fm1-base), MPL-2.0
-- **Handheld port** (`r36/`): Kim Schultz · [@kimschultz.jpg](https://instagram.com/kimschultz.jpg) · [kimschultz.com.br](https://kimschultz.com.br), MPL-2.0
+- **PortMaster port, adaptive layout, sample editor and saves** (`r36/`): Kim Schultz · [@kimschultz.jpg](https://instagram.com/kimschultz.jpg) · [kimschultz.com.br](https://kimschultz.com.br), MPL-2.0
 - Barlow Semi Condensed font: SIL Open Font License
 - dr_wav, dr_mp3, dr_flac: David Reid, public domain / MIT-0
 - SDL2: zlib licence

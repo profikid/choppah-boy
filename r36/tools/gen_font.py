@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MPL-2.0
-"""CHOPPAH R36: the panels' fonts, Barlow Semi Condensed (OFL, fm1-base's assets/fonts) at the sizes the layouts use,
+"""CHOPPAH BOY: the panels' fonts, Barlow Semi Condensed (OFL, fm1-base's assets/fonts) at the sizes the layouts use,
 as 8-bit alpha atlases in a C header (ASCII 32..126). Pillow; run by r36/Makefile into r36/build/gen/r36_font.h.
 
     gen_font.py FONT_DIR OUT.h

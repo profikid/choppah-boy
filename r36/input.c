@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: MPL-2.0 */
-/* CHOPPAH R36: the gamepad in layers, played as the FM-1's keys, buttons and knobs (part of main.c's unity build).
+/* CHOPPAH BOY: the gamepad in layers, played as the FM-1's keys, buttons and knobs (part of main.c's unity build).
  *
  * Three gestures, no clashes:
  *   - slices and pads sound on the press, at once (no button that plays ever waits to see if it is a hold);
@@ -258,7 +258,7 @@ static void map_save(void)
         r36_log("can't write %s", p);
         return;
     }
-    fprintf(f, "# CHOPPAH R36 mapping, written by R36 MENU > BUTTON / MIDI MAPPING (delete this file for the defaults)\n"
+    fprintf(f, "# CHOPPAH BOY mapping, written by R36 MENU > BUTTON / MIDI MAPPING (delete this file for the defaults)\n"
                "# LAYER BUTTON = ACTION   layers: PLAY HI (hold R1) PADS (hold L1) PADS2 (both) SELECT START; TAP: a quick\n"
                "# START / SELECT. ACTION: KEY w1-16 | KEY b1-11 | BTN NAME | PULSE NAME | ENC NAME -|+|~ | MOD 1|2 | MENU | NONE,\n"
                "# SEL before it: with SEL held.  MIDI NOTE|CC CHANNEL NUMBER = ACTION\n");

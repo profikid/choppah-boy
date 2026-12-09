@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: MPL-2.0 */
-/* CHOPPAH R36: breaks into the pack, in the engine's own bank format (part of main.c's unity build).
+/* CHOPPAH BOY: breaks into the pack, in the engine's own bank format (part of main.c's unity build).
  *
  * The same steps as tools/prep_breaks.py, the way the built-in breaks were made: the bars, levelled (-16 dBFS RMS of
  * the loud parts, the peaks under a look-ahead limiter), resampled with a windowed sinc to the pack's rate, sixteen
