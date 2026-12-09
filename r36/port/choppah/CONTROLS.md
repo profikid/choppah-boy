@@ -1,7 +1,7 @@
 # CHOPPAH BOY — controls (0.5)
 
 CHOPPAH BOY is the PortMaster port and handheld redefinition of CHOPPAH, Laurens Profittlich's breakbeat instrument
-(originally built for M-VAVE's FM-1; github.com/profikid/fm1-break-choppah, MPL-2.0). R36 port: Kim Schultz ·
+(originally built for M-VAVE's FM-1; github.com/profikid/fm1-break-choppah, MPL-2.0). Port by Kim Schultz ·
 @kimschultz.jpg · kimschultz.com.br.
 Bug reports: Instagram @kimschultz.jpg.
 

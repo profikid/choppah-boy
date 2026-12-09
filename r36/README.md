@@ -1,8 +1,8 @@
 # CHOPPAH BOY 0.5
 
-**A PortMaster port and handheld redefinition of CHOPPAH.** CHOPPAH BOY brings Laurens Profittlich's live breakbeat
-instrument to Linux handhelds, reshaping its screen, controls and performance flow for gamepads. Built for the
-R36 Ultra (720x720), it adapts to displays from 240x240 to 1920x1080 and also runs on desktop.
+**A PortMaster port and handheld redefinition of CHOPPAH by Kim Schultz.** CHOPPAH BOY brings Laurens Profittlich's
+live breakbeat instrument to Linux handhelds, reshaping its screen, controls and performance flow for gamepads.
+Built for the R36 Ultra (720x720), it adapts to displays from 240x240 to 1920x1080 and also runs on desktop.
 
 ![HOME at 720x720](docs/main_720x720.png)
 
@@ -412,7 +412,7 @@ CHOPPAH_SCRIPT="500:down=R2,1500:tap=SELECT,2500:shot=/tmp/home.bmp,4000:menu,50
 
 - **CHOPPAH** (the FM-1 firmware, `app/`): Laurens Profittlich, [fm1-break-choppah](https://github.com/profikid/fm1-break-choppah), MPL-2.0
 - **fm1-base** (the FM-1 platform and its simulator, `base/`): [fm1-base](https://github.com/charlesvestal/fm1-base), MPL-2.0
-- **Handheld port** (`r36/`): Kim Schultz · [@kimschultz.jpg](https://instagram.com/kimschultz.jpg) · [kimschultz.com.br](https://kimschultz.com.br), MPL-2.0
+- **PortMaster port, adaptive layout, sample editor and saves** (`r36/`): Kim Schultz · [@kimschultz.jpg](https://instagram.com/kimschultz.jpg) · [kimschultz.com.br](https://kimschultz.com.br), MPL-2.0
 - Barlow Semi Condensed font: SIL Open Font License
 - dr_wav, dr_mp3, dr_flac: David Reid, public domain / MIT-0
 - SDL2: zlib licence
