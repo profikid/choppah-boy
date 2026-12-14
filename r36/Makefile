@@ -76,7 +76,7 @@ sdk-aarch64-check:
 	@command -v $(firstword $(ZIG)) >/dev/null 2>&1 || { echo "Install Zig or the ziglang Python package"; exit 2; }
 	@mkdir -p $(O2ARM)
 	@for f in $(O2SRC); do \
-\t  $(ZIG) cc -target aarch64-linux-gnu -mcpu=cortex_a35 -O2 -std=c99 $(FWFLAGS) $(INC) -c $$f -o $(O2ARM)/$$(basename $$f .c).o || exit 1; \
+	  $(ZIG) cc -target aarch64-linux-gnu -mcpu=cortex_a35 -O2 -std=c99 $(FWFLAGS) $(INC) -c $$f -o $(O2ARM)/$$(basename $$f .c).o || exit 1; \
 	done
 port: build/choppah.aarch64
 	rm -rf build/port && mkdir -p build/port/choppah dist
