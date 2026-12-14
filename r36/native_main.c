@@ -594,6 +594,7 @@ static void action(SDL_Keycode k){
 }
 int main(int argc,char**argv){
  int smoke=argc>1&&!strcmp(argv[1],"--smoke");
+ int scan_only=argc>1&&!strcmp(argv[1],"--scan-samples");
  const char *env_samples=getenv("CHOPPAH_SAMPLES"),*env_data=getenv("CHOPPAH_DATA");
  int path_len;
  if(env_samples&&env_samples[0]){path_len=snprintf(sample_dir,sizeof sample_dir,"%s",env_samples);if(path_len<0||(size_t)path_len>=sizeof sample_dir){fputs("sample path too long\n",stderr);return 1;}}
