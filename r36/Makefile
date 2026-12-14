@@ -27,6 +27,8 @@ SDK_SRC := \
   $(SDK)/src/engine/brk_split.c \
   $(SDK)/src/engine/brk_voice_render.c
 SDK_FLAGS := -DCHOPPAH_NO_LEGACY_DEFAULT_CONTEXT=1 -I$(SDK)/include
+SDL_CFLAGS := $(shell pkg-config --cflags sdl2)
+SDL_LIBS := $(shell pkg-config --libs sdl2)
 .PHONY: host aarch64 port sd clean sdk-native-smoke
 host: build/choppah.host
 build/choppah.host: native_main.c $(SDK_SRC)
