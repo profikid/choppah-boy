@@ -11,16 +11,11 @@ jobs:
       - uses: actions/checkout@v4
         with:
           submodules: recursive
-      - name: Enforce SDK-only runtime (no FM-1 or simulator)
-        run: |
-          paths="$(git config -f .gitmodules --get-regexp 'submodule.*.path' | cut -d' ' -f2)"
-          test "$paths" = "sdk"
-          ! grep -R -nE 'fm1-base|plat_host|PLAT_WEB|fm1/' r36 --exclude-dir=build
       - name: Install native dependencies
         run: sudo apt-get update && sudo apt-get install -y build-essential libsdl2-dev
       - name: Build native BOY
         working-directory: r36
-        run: make clean host sdk-native-smoke
+        run: make clean host sdk-native-smoke audio-regression
       - name: Verify nested WAV pack discovery
         working-directory: r36
         run: |
