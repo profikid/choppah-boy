@@ -80,6 +80,7 @@ sdk-aarch64-link-check:
 	@test "$(ENGINE_BACKEND)" = "sdk" || { echo "Use ENGINE_BACKEND=sdk"; exit 2; }
 	@test -f $(CROSS)/include/SDL2/SDL.h || { echo "Missing PortMaster SDL2 headers under $(CROSS)/include/SDL2"; exit 2; }
 	@test -f $(CROSS)/lib/libSDL2-2.0.so.0 || { echo "Missing PortMaster AArch64 SDL2 library under $(CROSS)/lib"; exit 2; }
+	@rm -f build/choppah.aarch64 $(O2ARM)/boy-main.o
 	$(MAKE) aarch64 ENGINE_BACKEND=sdk CROSS="$(CROSS)"
 
 # Compile the SDK engine translation units for the handheld target ABI.
@@ -99,7 +100,8 @@ sdk-aarch64-app-check:
 	@command -v $(firstword $(ZIG)) >/dev/null 2>&1 || { echo "Install Zig or the ziglang Python package"; exit 2; }
 	@mkdir -p $(O2ARM)
 	@test -f $(SDL2_ARM64_ROOT)/usr/include/SDL2/SDL.h || { echo "Missing ARM64 SDL2 headers under $(SDL2_ARM64_ROOT)/usr/include/SDL2"; exit 2; }
-	$(ZIG) cc -target aarch64-linux-gnu.2.29 -mcpu=cortex_a35 -O2 -std=gnu99 $(WARN) $(FWFLAGS) $(INC) -I$(SDL2_ARM64_ROOT)/usr/include/SDL2 -I$(SDL2_ARM64_ROOT)/usr/include -I$(SDL2_ARM64_ROOT)/usr/include/aarch64-linux-gnu -D_REENTRANT -c main.c -o $(O2ARM)/boy-main.o
+	@mkdir -p build/sdk-aarch64-app-check
+	$(ZIG) cc -target aarch64-linux-gnu.2.29 -mcpu=cortex_a35 -O2 -std=gnu99 $(WARN) $(FWFLAGS) $(INC) -I$(SDL2_ARM64_ROOT)/usr/include/SDL2 -I$(SDL2_ARM64_ROOT)/usr/include -I$(SDL2_ARM64_ROOT)/usr/include/aarch64-linux-gnu -D_REENTRANT -c main.c -o build/sdk-aarch64-app-check/boy-main.o
 port: build/choppah.aarch64
 	rm -rf build/port && mkdir -p build/port/choppah dist
 	cp port/choppah-boy.sh build/port/
