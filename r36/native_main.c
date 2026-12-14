@@ -49,7 +49,7 @@ static unsigned nfiles, selected;
 static char sample_dir[PATH_CAP]="samples", data_dir[PATH_CAP]="data", status[160]="Add WAV files to ./samples";
 static float bpm=120.0f;
 static int running=1, playing;
-#define BOY_STATE_VERSION 1u
+#define BOY_STATE_VERSION 2u
 typedef struct {
  char magic[8];
  uint32_t version;
@@ -172,7 +172,7 @@ static void draw_slice_editor(int w,int h,int scale){
   draw_text(24*scale,h-96*scale,line,2*scale,236,207,164);
  }else draw_text(24*scale,y0+20*scale,"LOAD A WAV FIRST",2*scale,230,164,70);
  fill_rect(0,h-48*scale,w,48*scale,42,34,30);
- draw_text(20*scale,h-34*scale,"LEFT RIGHT CUT  UP DOWN MOVE  C EXIT  F5 SAVE",scale,236,207,164);
+ draw_text(20*scale,h-34*scale,"C PAGE  LEFT RIGHT CUT  UP DOWN MOVE  PGUP PGDN FINE  F5 SAVE",scale,236,207,164);
  SDL_RenderPresent(ren);
 }
 static void slice_boundary_select(int direction){if(direction>0){if(slice_selected<15u)slice_selected++;}else if(slice_selected>1u)slice_selected--;}
