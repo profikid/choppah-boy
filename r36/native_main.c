@@ -425,6 +425,7 @@ static void midi_set_tempo(float value){
 }
 static void midi_realtime(uint8_t byte){
  if(byte==0xF8u){
+  if(!midi_clock_frequency)return;
   uint64_t now=SDL_GetPerformanceCounter();
   if(midi_last_clock){
    midi_clock_sum+=now-midi_last_clock;
@@ -450,6 +451,7 @@ static void midi_realtime(uint8_t byte){
   message("MIDI STOP");midi_clock_reset();
  }
 }
+/* GM-style note range 36..51 addresses the sixteen break slices. */
 static void midi_message(uint8_t status_byte,uint8_t d1,uint8_t d2){
  unsigned command=status_byte&0xF0u;
  if(command==0x90u||command==0x80u){
