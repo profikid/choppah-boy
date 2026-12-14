@@ -10,7 +10,6 @@ Captured from the running native SDL2 application renderer in CI using a determi
 | Performance | FX chain |
 | --- | --- |
 | ![CHOPPAH BOY Performance screen](docs/imgs/01-performance.png) | ![CHOPPAH BOY FX chain screen](docs/imgs/02-fx-chain.png) |
-
 | Step sequencer | Slice editor |
 | --- | --- |
 | ![CHOPPAH BOY Step sequencer screen](docs/imgs/03-sequencer.png) | ![CHOPPAH BOY Slice editor screen](docs/imgs/04-slice-editor.png) |
