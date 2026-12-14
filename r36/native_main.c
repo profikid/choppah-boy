@@ -259,6 +259,61 @@ static void fx_init(void){
  brk_fx_tempo_ctx(fx,bpm);brk_fx_watch_ctx(fx,fx_selected);
  SDL_UnlockMutex(lock);
 }
+static int state_file_path(char *path,size_t cap){
+ if(mkdir(data_dir,0755)<0&&errno!=EEXIST)return -1;
+ int n=snprintf(path,cap,"%s/state.bin",data_dir);return n>0&&(size_t)n<cap?0:-1;
+}
+static float unit_value(float v){if(v!=v)return 0.0f;if(v<0.0f)return 0.0f;if(v>1.0f)return 1.0f;return v;}
+static void save_state(void){
+ boy_state_t st;char path[PATH_CAP];memset(&st,0,sizeof st);memcpy(st.magic,"CHOPPAH",7);st.version=BOY_STATE_VERSION;st.bpm=bpm;
+ if(nfiles&&selected<nfiles)snprintf(st.sample_name,sizeof st.sample_name,"%s",files[selected].name);
+ SDL_LockMutex(lock);
+ for(unsigned i=0;i<BRK_STEPS_PER_BAR;i++)brk_step_get_ctx(engine,i,&st.steps[i]);
+ st.fx=fx_settings;memcpy(st.ext,fx_ext,sizeof fx_ext);memcpy(st.more,fx_more,sizeof fx_more);memcpy(st.mbc,fx_mbc,sizeof fx_mbc);memcpy(st.pads,fx_pads,sizeof fx_pads);
+ SDL_UnlockMutex(lock);
+ if(state_file_path(path,sizeof path)<0){message("Cannot create data directory");return;}
+ FILE *fp=fopen(path,"wb");if(!fp){message("Cannot save session");return;}
+ size_t wrote=fwrite(&st,1,sizeof st,fp);int ok=wrote==sizeof st&&fclose(fp)==0;
+ if(!ok){message("Session save failed");return;}message("Session saved");
+}
+static void load_state(void){
+ boy_state_t st;char path[PATH_CAP];if(state_file_path(path,sizeof path)<0)return;
+ FILE *fp=fopen(path,"rb");if(!fp){message("New session");return;}
+ size_t got=fread(&st,1,sizeof st,fp);fclose(fp);
+ if(got!=sizeof st||memcmp(st.magic,"CHOPPAH",7)!=0||st.version!=BOY_STATE_VERSION){message("Session file is incompatible");return;}
+ if(st.bpm>=60.0f&&st.bpm<=200.0f&&st.bpm==st.bpm)bpm=st.bpm;
+ fx_settings=st.fx;memcpy(fx_ext,st.ext,sizeof fx_ext);memcpy(fx_more,st.more,sizeof fx_more);memcpy(fx_mbc,st.mbc,sizeof fx_mbc);memcpy(fx_pads,st.pads,sizeof fx_pads);
+ fx_settings.wet=unit_value(fx_settings.wet);
+ for(unsigned i=0;i<BRK_FX_SAVED;i++){
+  brk_fxslot_t *slot=&fx_settings.slot[i];if(slot->type>=BRK_NFXT||slot->type==FXT_TAPE)brk_fx_slot_defaults(slot,FXT_EMPTY);
+  slot->on=slot->on?1u:0u;slot->mix=unit_value(slot->mix);for(unsigned p=0;p<3;p++)slot->p[p]=unit_value(slot->p[p]);
+ }
+ for(unsigned i=0;i<2;i++){
+  brk_fxslot_t *slot=&fx_ext[i];if(slot->type>=BRK_NFXT||slot->type==FXT_TAPE)brk_fx_slot_defaults(slot,FXT_EMPTY);
+  slot->on=slot->on?1u:0u;slot->mix=unit_value(slot->mix);for(unsigned p=0;p<3;p++)slot->p[p]=unit_value(slot->p[p]);
+ }
+ for(unsigned i=0;i<BRK_FX_SLOTS;i++){
+  fx_more[i].type=fx_slot(i)->type;for(unsigned p=0;p<BRK_FXX;p++)fx_more[i].x[p]=unit_value(fx_more[i].x[p]);
+ }
+ for(unsigned i=0;i<BRK_PAD_V;i++){
+  if(fx_pads[i].type>=BRK_NFXT||fx_pads[i].type==FXT_TAPE)brk_fx_slot_defaults(&fx_pads[i],FXT_FILTER);
+  fx_pads[i].mix=unit_value(fx_pads[i].mix);for(unsigned p=0;p<3;p++)fx_pads[i].p[p]=unit_value(fx_pads[i].p[p]);pad_held[i]=0;
+ }
+ SDL_LockMutex(lock);
+ for(unsigned i=0;i<BRK_STEPS_PER_BAR;i++){
+  brk_step_t *step=&st.steps[i];if(step->slice<BRK_NO_SLICE||step->slice>=16)step->slice=BRK_NO_SLICE;
+  step->on=step->on?1u:0u;if(step->ratchet<1u||step->ratchet>4u)step->ratchet=1u;
+  if(step->prob>100u)step->prob=100u;if(step->pitch< -12)step->pitch=-12;if(step->pitch>12)step->pitch=12;
+  brk_step_set_ctx(engine,i,step);
+ }
+ brk_tempo_ctx(engine,bpm);brk_fx_tempo_ctx(fx,bpm);
+ for(unsigned i=0;i<BRK_PAD_V;i++)brk_fx_set_pad_ctx(fx,i,&fx_pads[i],0u);
+ SDL_UnlockMutex(lock);
+ fx_commit();
+ st.sample_name[sizeof st.sample_name-1]=0;
+ for(unsigned i=0;i<nfiles;i++)if(st.sample_name[0]&&strcmp(files[i].name,st.sample_name)==0){selected=i;load_wav(files[i].path);break;}
+ message("Session restored");
+}
 static void fx_select(int direction){fx_selected=(fx_selected+BRK_FX_SLOTS+(direction>0?1:BRK_FX_SLOTS-1))%BRK_FX_SLOTS;fx_commit();}
 static void fx_cycle_type(void){
  brk_fxslot_t *slot=fx_slot(fx_selected);unsigned type=slot->type;
