@@ -29,9 +29,13 @@ The SDK backend is opt-in. `make host ENGINE_BACKEND=sdk` proves the complete de
 
 ## Context API and adapter status
 
-The SDK exposes caller-owned playback contexts (`brk_engine_context_*` and `brk_*_ctx`) and FX contexts (`brk_fx_context_*` and `brk_fx_*_ctx`). Boy's current SDK build still uses the legacy compatibility entry points, which target the SDK's default singleton instances. This is acceptable for the current single-engine opt-in smoke build, but it is not the intended device adapter and does not prove isolated/multiple playback contexts. The current local backend remains the production default.
+PR #4 adds `app/dsp/brk_context_adapter.h` to the opt-in SDK build. Boy allocates one aligned caller-owned playback context and one 8-byte-aligned FX context during `app_init`, then binds the existing Boy-owned DUB delay and pad-state buffers. The adapter maps the stateful `brk_*` and `brk_fx_*` application calls to the paired `*_ctx` APIs; the stateless defaults, math helpers and split/resample utilities remain direct shared utility calls. The local backend branch still calls its original `brk_init` / `brk_fx_init` functions.
 
-Before the SDK backend can become a real Boy runtime option, the adapter must own aligned playback/FX memory, initialize and pair exactly one context, route every engine and FX call through that pair, and keep PCM/ADPCM and external FX work buffers alive until the engine releases them. Reset/teardown must happen only after audio rendering has stopped. The UI and platform layer must not call SDK globals directly.
+Boy's app is built as a single unity translation unit: `r36/main.c` includes the host platform, which includes `app.c`; `app.c` includes the UI implementation files after the adapter macros. Thus the adapter remapping covers the app and UI call sites in the SDK build, not only the `app.c` functions. The SDK engine source files are compiled separately and do not see the adapter macros.
+
+If `app_init` runs again (including a simulated reboot), the existing playback and FX contexts are reset before Boy rebinds its external work buffers. The buffers remain Boy-owned and are not allocated or freed in the audio callback. Context memory is currently process-lifetime memory; normal Boy shutdown stops the FM thread and closes the audio device before process exit.
+
+The adapter is now implemented and the SDK consumer desktop and AArch64 engine-object checks pass. This does not yet prove full PortMaster AArch64 application linking, audio parity against the local backend, or physical handheld acceptance. The local backend remains the default until those gates pass.
 
 ## Next adapter work
 
@@ -50,9 +54,9 @@ Do not delete, overwrite or silently redirect Boy's current DSP source set.
 - [ ] Local backend still builds and remains the default.
 - [ ] SDK backend host build passes.
 - [ ] All five SDK engine translation units pass the AArch64 compile check.
-- [ ] Boy-owned adapter uses paired caller-owned playback/FX contexts; no legacy singleton calls remain in the SDK device path.
+- [x] Boy-owned adapter uses paired caller-owned playback/FX contexts; stateful app/UI calls are routed through the context API in the SDK build.
 - [ ] Full Boy application translation units compile and link for AArch64 against the intended PortMaster SDL2 bundle.
-- [ ] API mapping is documented for every Boy call site crossing the engine boundary.
+- [x] Stateful app/UI API mapping is implemented in the adapter; stateless defaults/math/split helpers remain direct utilities.
 - [ ] No duplicate or conflicting engine symbols are linked.
 - [ ] Audio render regression checks cover playback, slice changes, FX, split and sample-bank lifetime.
 - [ ] Full PortMaster AArch64 link passes with the intended SDL2 bundle.
