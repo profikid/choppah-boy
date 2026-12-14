@@ -7,6 +7,7 @@
 #include <choppah/engine/brk_context.h>
 #include <choppah/engine/brk_fx.h>
 #include <stdint.h>
+#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -44,29 +45,50 @@ static void scan(void){
   snprintf(files[nfiles].path,sizeof files[nfiles].path,"%s/%s",sample_dir,e->d_name);nfiles++;}
  closedir(d);selected=0;message(nfiles?"Choose a WAV and press A / Enter":"No WAV files found in ./samples");
 }
-static uint16_t u16(const uint8_t*p){return (uint16_t)(p[0]|(uint16_t)p[1]<<8);}
-static uint32_t u32(const uint8_t*p){return (uint32_t)p[0]|(uint32_t)p[1]<<8|(uint32_t)p[2]<<16|(uint32_t)p[3]<<24;}
-/* Native reader: uncompressed mono/stereo 16-bit PCM WAV. */
+static int compare_files(const void *a,const void *b)
+{
+ const sample_file_t *x=(const sample_file_t*)a,*y=(const sample_file_t*)b;
+ return strcasecmp(x->name,y->name);
+}
+static void scan(void){
+ DIR *d=opendir(sample_dir);struct dirent *e;nfiles=0;
+ if(!d){message("Create ./samples and add WAV files");return;}
+ while((e=readdir(d))&&nfiles<MAX_FILES){if(e->d_name[0]=='.'||!suffix(e->d_name,".wav"))continue;
+  snprintf(files[nfiles].name,sizeof files[nfiles].name,"%s",e->d_name);
+  snprintf(files[nfiles].path,sizeof files[nfiles].path,"%s/%s",sample_dir,e->d_name);nfiles++;}
+ closedir(d);qsort(files,nfiles,sizeof files[0],compare_files);selected=0;
+ message(nfiles?"Choose a WAV and press A / Enter":"No WAV files found in ./samples");
+}
+/* SDL decodes supported WAV encodings; convert once to the engine's mono 44.1 kHz PCM format. */
 static int load_wav(const char *path){
- FILE*f=fopen(path,"rb");uint8_t h[12],c[8],fmt[40];uint16_t form=0,ch=0,bits=0,align=0;uint32_t rate=0,bytes=0;long data=-1;
- if(!f){message("Cannot open sample");return -1;}
- if(fread(h,1,12,f)!=12||memcmp(h,"RIFF",4)||memcmp(h+8,"WAVE",4))goto bad;
- while(fread(c,1,8,f)==8){uint32_t n=u32(c+4);long at=ftell(f);
-  if(!memcmp(c,"fmt ",4)){size_t z=n<sizeof fmt?n:sizeof fmt;if(z<16||fread(fmt,1,z,f)!=z)goto bad;form=u16(fmt);ch=u16(fmt+2);rate=u32(fmt+4);align=u16(fmt+12);bits=u16(fmt+14);}
-  else if(!memcmp(c,"data",4)){data=at;bytes=n;break;}
-  if(fseek(f,at+(long)n+(n&1u),SEEK_SET))goto bad;
+ SDL_AudioSpec source, target;Uint8 *source_data=NULL,*converted=NULL;Uint32 source_bytes=0;SDL_AudioCVT cvt;
+ if(!SDL_LoadWAV(path,&source,&source_data,&source_bytes)){message(SDL_GetError());return -1;}
+ SDL_zero(target);target.freq=44100;target.format=AUDIO_S16SYS;target.channels=1;
+ int needed=SDL_BuildAudioCVT(&cvt,source.format,source.channels,source.freq,target.format,target.channels,target.freq);
+ if(needed<0){SDL_FreeWAV(source_data);message("Unsupported WAV encoding");return -1;}
+ Uint8 *audio_data=source_data;Uint32 audio_bytes=source_bytes;
+ if(needed>0){
+  if(source_bytes>(Uint32)(INT_MAX/(cvt.len_mult?cvt.len_mult:1))){SDL_FreeWAV(source_data);message("WAV is too large");return -1;}
+  cvt.len=(int)source_bytes;cvt.buf=(Uint8*)SDL_malloc((size_t)source_bytes*(size_t)cvt.len_mult);
+  if(!cvt.buf){SDL_FreeWAV(source_data);message("WAV conversion allocation failed");return -1;}
+  memcpy(cvt.buf,source_data,source_bytes);
+  if(SDL_ConvertAudio(&cvt)<0){SDL_free(cvt.buf);SDL_FreeWAV(source_data);message("WAV conversion failed");return -1;}
+  converted=cvt.buf;audio_data=converted;audio_bytes=(Uint32)cvt.len_cvt;
  }
- if(form!=1||(ch!=1&&ch!=2)||bits!=16||!rate||align!=ch*2||data<0||bytes<align)goto bad;
- uint32_t frames=bytes/align;int16_t*src=malloc((size_t)frames*ch*2),*mono=malloc((size_t)frames*2);
- if(!src||!mono||fseek(f,data,SEEK_SET)||fread(src,2,(size_t)frames*ch,f)!=(size_t)frames*ch){free(src);free(mono);fclose(f);message("WAV read/allocation failed");return -1;}
- for(uint32_t i=0;i<frames;i++)mono[i]=ch==1?src[i]:(int16_t)(((int32_t)src[i*2]+src[i*2+1])/2);
- free(src);fclose(f);free(pcm);pcm=mono;memset(&bank,0,sizeof bank);
- bank.pcm=pcm;bank.len=frames;bank.rate=rate;bank.bpm_x100=(uint32_t)(bpm*100);bank.bars=2;bank.nslices=16;
- for(uint32_t i=0;i<=16;i++)bank.slice[i]=(uint32_t)((uint64_t)frames*i/16u);
+ uint32_t frames=audio_bytes/sizeof(int16_t);
+ if(frames<16u){if(converted)SDL_free(converted);SDL_FreeWAV(source_data);message("WAV is too short");return -1;}
+ int16_t *next=(int16_t*)malloc((size_t)frames*sizeof(int16_t));
+ if(!next){if(converted)SDL_free(converted);SDL_FreeWAV(source_data);message("Sample memory allocation failed");return -1;}
+ memcpy(next,audio_data,(size_t)frames*sizeof(int16_t));
+ if(converted)SDL_free(converted);SDL_FreeWAV(source_data);
+ free(pcm);pcm=next;memset(&bank,0,sizeof bank);
+ bank.pcm=pcm;bank.len=frames;bank.rate=44100u;bank.bpm_x100=(uint32_t)(bpm*100.0f);
+ float bars_f=((float)frames*bpm)/(44100.0f*240.0f);
+ uint32_t bars=(uint32_t)(bars_f+0.5f);if(bars<1u)bars=1u;if(bars>4u)bars=4u;bank.bars=bars;
+ bank.nslices=16u;for(uint32_t i=0;i<=16u;i++)bank.slice[i]=(uint32_t)(((uint64_t)frames*i)/16u);
  const char*n=strrchr(path,'/');n=n?n+1:path;snprintf(bank.name,sizeof bank.name,"%.12s",n);
  SDL_LockMutex(lock);brk_set_break_ctx(engine,&bank);brk_tempo_ctx(engine,bpm);SDL_UnlockMutex(lock);
  snprintf(status,sizeof status,"Loaded %.120s",n);return 0;
-bad:fclose(f);message("Unsupported WAV: use mono/stereo 16-bit PCM");return -1;
 }
 static void audio_cb(void*u,Uint8*stream,int bytes){
  (void)u;int16_t*out=(int16_t*)stream;unsigned frames=(unsigned)bytes/4,done=0;
