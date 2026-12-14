@@ -37,7 +37,8 @@ static brk_fxslot_t fx_ext[2], fx_pads[BRK_PAD_V];
 static brk_fxx_t fx_more[BRK_FX_SLOTS];
 static brk_mbc_t fx_mbc[BRK_FX_SLOTS];
 static unsigned fx_selected;
-static int fx_page, seq_page, lower_pads;
+static int fx_page, seq_page, slice_page, lower_pads;
+static unsigned slice_selected=1u;
 static unsigned seq_selected;
 static uint8_t pad_held[BRK_PAD_V];
 static brk_fxslot_t *fx_slot(unsigned slot);
@@ -54,6 +55,7 @@ typedef struct {
  uint32_t version;
  float bpm;
  char sample_name[256];
+ uint32_t slice[17];
  brk_step_t steps[BRK_STEPS_PER_BAR];
  brk_fx_t fx;
  brk_fxslot_t ext[2];
@@ -269,6 +271,7 @@ static void save_state(void){
  if(nfiles&&selected<nfiles)snprintf(st.sample_name,sizeof st.sample_name,"%s",files[selected].name);
  SDL_LockMutex(lock);
  for(unsigned i=0;i<BRK_STEPS_PER_BAR;i++)brk_step_get_ctx(engine,i,&st.steps[i]);
+ if(bank.pcm)memcpy(st.slice,bank.slice,sizeof st.slice);
  st.fx=fx_settings;memcpy(st.ext,fx_ext,sizeof fx_ext);memcpy(st.more,fx_more,sizeof fx_more);memcpy(st.mbc,fx_mbc,sizeof fx_mbc);memcpy(st.pads,fx_pads,sizeof fx_pads);
  SDL_UnlockMutex(lock);
  if(state_file_path(path,sizeof path)<0){message("Cannot create data directory");return;}
@@ -313,6 +316,7 @@ static void load_state(void){
  fx_commit();
  st.sample_name[sizeof st.sample_name-1]=0;
  for(unsigned i=0;i<nfiles;i++)if(st.sample_name[0]&&strcmp(files[i].name,st.sample_name)==0){selected=i;load_wav(files[i].path);break;}
+ if(bank.pcm&&st.slice[0]==0u&&st.slice[16]==bank.len){int valid=1;for(unsigned i=1;i<=16;i++)if(st.slice[i]<=st.slice[i-1]||st.slice[i]>bank.len)valid=0;if(valid){memcpy(bank.slice,st.slice,sizeof bank.slice);SDL_LockMutex(lock);brk_set_break_ctx(engine,&bank);SDL_UnlockMutex(lock);}}
  message("Session restored");
 }
 static void fx_select(int direction){fx_selected=(fx_selected+BRK_FX_SLOTS+(direction>0?1:BRK_FX_SLOTS-1))%BRK_FX_SLOTS;fx_commit();}
