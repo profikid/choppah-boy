@@ -37,16 +37,16 @@ If `app_init` runs again (including a simulated reboot), the existing playback a
 
 The adapter is now implemented and the SDK consumer desktop and AArch64 engine-object checks pass. This does not yet prove full PortMaster AArch64 application linking, audio parity against the local backend, or physical handheld acceptance. The local backend remains the default until those gates pass.
 
-## Next adapter work
+## Next migration work
 
 Do not delete, overwrite or silently redirect Boy's current DSP source set.
 
-1. Complete the SDK-backed desktop and AArch64 compile checks while keeping the local backend green.
-2. Add a narrow Boy-owned adapter for paired playback/FX context allocation, initialization, rendering, control forwarding and teardown. Keep device code out of the SDK.
-3. Keep Boy-specific UI, editor, input, MIDI, saves, sample-bank loading and PortMaster packaging unchanged.
-4. Add deterministic render comparisons for playback, slice changes, tempo/pitch, FX, split, layer loops/shots and sample-bank lifetime.
-5. Make the SDK backend the default only after host regressions, AArch64 linking and handheld audio/controller tests pass.
-6. Remove duplicated local engine files only after the adapter and regression evidence are accepted.
+1. Keep the local backend build green and complete the SDK desktop, AArch64 object and full-app compile checks.
+2. Complete a full AArch64 application link against the intended PortMaster SDL2 sysroot (CROSS/include and CROSS/lib); desktop SDL2 headers are not a substitute for that target bundle.
+3. Add deterministic local-vs-SDK render comparisons for playback, slice changes, tempo/pitch, FX, split, layer loops/shots and sample-bank lifetime.
+4. Verify context teardown and failure paths, including repeated initialization and audio-thread shutdown ordering.
+5. Test the linked SDK build on the intended handheld for audio output, controller responsiveness, MIDI input and sustained playback.
+6. Make the SDK backend the default only after those gates pass; remove duplicated local engine files only after the compatibility evidence is accepted.
 
 ## Acceptance gates
 
