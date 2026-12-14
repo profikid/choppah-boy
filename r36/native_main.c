@@ -150,7 +150,7 @@ static void draw(void){
    if(i==fx_selected){fill_rect(x+10*scale,y+ch-16*scale,cw-20*scale,5*scale,60,50,44);float level=meter.out;if(level<0)level=0;if(level>1)level=1;fill_rect(x+10*scale,y+ch-16*scale,(int)((cw-20*scale)*level),5*scale,230,164,70);}
   }
   fill_rect(0,h-48*scale,w,48*scale,42,34,30);
-  draw_text(20*scale,h-34*scale,"LEFT RIGHT SLOT  E TYPE  T BYPASS  COMMA PERIOD MIX  W S WET  A BYPASS B TYPE",scale,236,207,164);
+  draw_text(20*scale,h-34*scale,"LEFT RIGHT SLOT  E TYPE  T BYPASS  COMMA PERIOD MIX  W V WET  A BYPASS B TYPE",scale,236,207,164);
   SDL_RenderPresent(ren);return;
  }
  if(seq_page){
@@ -171,7 +171,7 @@ static void draw(void){
    if(i==seq_selected)fill_rect(x,top+ch-5*scale,cw,5*scale,230,164,70);
   }
   fill_rect(0,h-48*scale,w,48*scale,42,34,30);
-  draw_text(20*scale,h-36*scale,"ARROWS STEP  UP DOWN SLICE  ENTER ON  R RATCHET  P PROB  Z X PITCH",scale,236,207,164);
+  draw_text(20*scale,h-36*scale,"S / R3 PAGE  ARROWS STEP  UP DOWN SLICE  ENTER ON  R RATC  P PROB  Z X PITCH",scale,236,207,164);
   SDL_RenderPresent(ren);return;
  }
  fill_rect(0,0,w,76*scale,42,34,30);
