@@ -239,6 +239,16 @@ static void fx_mix(float delta){brk_fxslot_t *slot=fx_slot(fx_selected);slot->mi
 static void fx_wet(float delta){fx_settings.wet+=delta;if(fx_settings.wet<0)fx_settings.wet=0;if(fx_settings.wet>1)fx_settings.wet=1;fx_commit();}
 static void fx_pad_action(unsigned pad,int down){if(pad>=BRK_PAD_V)return;pad_held[pad]=(uint8_t)down;SDL_LockMutex(lock);brk_fx_set_pad_ctx(fx,pad,&fx_pads[pad],(uint32_t)down);SDL_UnlockMutex(lock);}
 static void slice_action(int slice,int down){SDL_LockMutex(lock);brk_key_ctx(engine,slice,down);SDL_UnlockMutex(lock);}
+static void seq_read(unsigned i,brk_step_t *step){SDL_LockMutex(lock);brk_step_get_ctx(engine,i,step);SDL_UnlockMutex(lock);}
+static void seq_write(unsigned i,const brk_step_t *step){SDL_LockMutex(lock);brk_step_set_ctx(engine,i,step);SDL_UnlockMutex(lock);}
+static void seq_select(int direction){seq_selected=(seq_selected+BRK_STEPS_PER_BAR+(direction>0?1:BRK_STEPS_PER_BAR-1))%BRK_STEPS_PER_BAR;}
+static void seq_toggle(void){brk_step_t st;seq_read(seq_selected,&st);st.on=(uint8_t)!st.on;if(st.on){if(!st.ratchet)st.ratchet=1;if(!st.prob)st.prob=100;}seq_write(seq_selected,&st);}
+static void seq_slice(int direction){brk_step_t st;seq_read(seq_selected,&st);int slice=st.slice;if(slice<0)slice=direction>0?0:15;else slice=(slice+16+(direction>0?1:15))%16;st.slice=(int8_t)slice;st.on=1;if(!st.ratchet)st.ratchet=1;if(!st.prob)st.prob=100;seq_write(seq_selected,&st);}
+static void seq_set_slice(unsigned slice){brk_step_t st;seq_read(seq_selected,&st);st.slice=(int8_t)(slice%16u);st.on=1;if(!st.ratchet)st.ratchet=1;if(!st.prob)st.prob=100;seq_write(seq_selected,&st);}
+static void seq_ratchet(void){brk_step_t st;seq_read(seq_selected,&st);st.ratchet=(uint8_t)(st.ratchet>=4u?1u:st.ratchet+1u);seq_write(seq_selected,&st);}
+static void seq_probability(void){static const uint8_t p[]={100,75,50,25,0};brk_step_t st;seq_read(seq_selected,&st);unsigned i=0;while(i<4u&&st.prob!=p[i])i++;st.prob=p[(i+1u)%5u];seq_write(seq_selected,&st);}
+static void seq_pitch(int direction){brk_step_t st;seq_read(seq_selected,&st);int pitch=st.pitch+direction;if(pitch< -12)pitch=-12;if(pitch>12)pitch=12;st.pitch=(int8_t)pitch;seq_write(seq_selected,&st);}
+static void seq_init(void){SDL_LockMutex(lock);for(unsigned i=0;i<BRK_STEPS_PER_BAR;i++){brk_step_t st;brk_step_get_ctx(engine,i,&st);if(!st.ratchet)st.ratchet=1;if(!st.prob)st.prob=100;brk_step_set_ctx(engine,i,&st);}SDL_UnlockMutex(lock);}
 static void browse(int direction){if(!nfiles)return;selected=(selected+nfiles+(direction>0?1:nfiles-1))%nfiles;snprintf(status,sizeof status,"Sample %u/%u: %.110s",selected+1,nfiles,files[selected].name);}
 static int pad_for_key(SDL_Keycode k){switch(k){case SDLK_q:return 0;case SDLK_w:return 1;case SDLK_e:return 2;case SDLK_r:return 3;default:return -1;}}
 static void action(SDL_Keycode k){
