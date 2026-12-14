@@ -37,14 +37,6 @@ static int running=1, playing;
 
 static void message(const char *s){snprintf(status,sizeof status,"%s",s);}
 static int suffix(const char *s,const char *x){size_t a=strlen(s),b=strlen(x);return a>=b&&!strcasecmp(s+a-b,x);}
-static void scan(void){
- DIR *d=opendir(sample_dir);struct dirent *e;nfiles=0;
- if(!d){message("Create ./samples and add PCM WAV files");return;}
- while((e=readdir(d))&&nfiles<MAX_FILES){if(e->d_name[0]=='.'||!suffix(e->d_name,".wav"))continue;
-  snprintf(files[nfiles].name,sizeof files[nfiles].name,"%s",e->d_name);
-  snprintf(files[nfiles].path,sizeof files[nfiles].path,"%s/%s",sample_dir,e->d_name);nfiles++;}
- closedir(d);selected=0;message(nfiles?"Choose a WAV and press A / Enter":"No WAV files found in ./samples");
-}
 static int compare_files(const void *a,const void *b)
 {
  const sample_file_t *x=(const sample_file_t*)a,*y=(const sample_file_t*)b;
