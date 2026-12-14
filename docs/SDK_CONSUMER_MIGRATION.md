@@ -43,7 +43,7 @@ Do not delete, overwrite or silently redirect Boy's current DSP source set.
 - [ ] SDK submodule points to the exact commit recorded above.
 - [ ] Local backend still builds and remains the default.
 - [ ] SDK backend host build passes.
-- [ ] All Boy and SDK translation units pass the AArch64 compile check.
+- [ ] All five SDK engine translation units pass the AArch64 compile check.
 - [ ] API mapping is documented for every Boy call site crossing the engine boundary.
 - [ ] No duplicate or conflicting engine symbols are linked.
 - [ ] Audio render regression checks cover playback, slice changes, FX, split and sample-bank lifetime.
