@@ -337,6 +337,9 @@ int main(int argc, char **argv)
     state_resume_save();
     if (g_adev)
         SDL_CloseAudioDevice(g_adev);
+#ifdef CHOPPAH_SDK_BACKEND
+    ch_sdk_contexts_destroy();
+#endif
     prefs_save();
     SDL_Quit();
     if (g_restart) {                                     /* a fresh FM-1 (its RAM forgotten): a slot or a pack loaded */
