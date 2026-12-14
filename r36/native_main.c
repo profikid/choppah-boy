@@ -314,6 +314,7 @@ static int state_file_path(char *path,size_t cap){
  int n=snprintf(path,cap,"%s/state.bin",data_dir);return n>0&&(size_t)n<cap?0:-1;
 }
 static float unit_value(float v){if(v!=v)return 0.0f;if(v<0.0f)return 0.0f;if(v>1.0f)return 1.0f;return v;}
+static float signed_unit(float v){if(v!=v)return 0.0f;if(v< -1.0f)return -1.0f;if(v>1.0f)return 1.0f;return v;}
 static void save_state(void){
  boy_state_t st;char path[PATH_CAP];memset(&st,0,sizeof st);memcpy(st.magic,"CHOPPAH",7);st.version=BOY_STATE_VERSION;st.bpm=bpm;
  snprintf(st.sample_name,sizeof st.sample_name,"%s",loaded_sample);
@@ -342,8 +343,11 @@ static void load_state(void){
  if(got!=sizeof st||extra!=EOF||read_error||memcmp(st.magic,"CHOPPAH",7)!=0||st.version!=BOY_STATE_VERSION){message("Session file is incompatible");return;}
  if(st.bpm>=60.0f&&st.bpm<=200.0f&&st.bpm==st.bpm)bpm=st.bpm;
  fx_settings=st.fx;memcpy(fx_ext,st.ext,sizeof fx_ext);memcpy(fx_more,st.more,sizeof fx_more);memcpy(fx_mbc,st.mbc,sizeof fx_mbc);memcpy(fx_pads,st.pads,sizeof fx_pads);
- fx_settings.wet=unit_value(fx_settings.wet);fx_settings.dj=fx_settings.dj< -1.0f?-1.0f:(fx_settings.dj>1.0f?1.0f:fx_settings.dj);
- fx_settings.flt_target=fx_settings.flt_target< -1.0f?-1.0f:(fx_settings.flt_target>1.0f?1.0f:fx_settings.flt_target);fx_settings.flt_res=unit_value(fx_settings.flt_res);fx_settings.flt_speed=unit_value(fx_settings.flt_speed);fx_settings.dub_fb=fx_settings.dub_fb>0.95f?0.95f:unit_value(fx_settings.dub_fb);fx_settings.dub_tone=unit_value(fx_settings.dub_tone);fx_settings.dub_mix=unit_value(fx_settings.dub_mix);
+ fx_settings.wet=unit_value(fx_settings.wet);fx_settings.dj=signed_unit(fx_settings.dj);
+ fx_settings.flt_target=signed_unit(fx_settings.flt_target);fx_settings.flt_res=unit_value(fx_settings.flt_res);fx_settings.flt_speed=unit_value(fx_settings.flt_speed);
+ fx_settings.dub_fb=unit_value(fx_settings.dub_fb);if(fx_settings.dub_fb>0.95f)fx_settings.dub_fb=0.95f;
+ fx_settings.dub_tone=unit_value(fx_settings.dub_tone);fx_settings.dub_mix=unit_value(fx_settings.dub_mix);
+ if(fx_settings.dub_div>=BRK_DUB_DIVS)fx_settings.dub_div=0u;
  for(unsigned i=0;i<BRK_FX_SAVED;i++){
   brk_fxslot_t *slot=&fx_settings.slot[i];if(slot->type>=BRK_NFXT||slot->type==FXT_TAPE)brk_fx_slot_defaults(slot,FXT_EMPTY);
   slot->on=slot->on?1u:0u;slot->mix=unit_value(slot->mix);for(unsigned p=0;p<3;p++)slot->p[p]=unit_value(slot->p[p]);
@@ -354,6 +358,13 @@ static void load_state(void){
  }
  for(unsigned i=0;i<BRK_FX_SLOTS;i++){
   fx_more[i].type=fx_slot(i)->type;for(unsigned p=0;p<BRK_FXX;p++)fx_more[i].x[p]=unit_value(fx_more[i].x[p]);
+  for(unsigned b=0;b<MB_BANDS;b++){
+   fx_mbc[i].thr[b]=unit_value(fx_mbc[i].thr[b]);fx_mbc[i].ratio[b]=unit_value(fx_mbc[i].ratio[b]);
+   fx_mbc[i].att[b]=unit_value(fx_mbc[i].att[b]);fx_mbc[i].rel[b]=unit_value(fx_mbc[i].rel[b]);fx_mbc[i].gain[b]=unit_value(fx_mbc[i].gain[b]);
+  }
+  fx_mbc[i].xlo=unit_value(fx_mbc[i].xlo);fx_mbc[i].xhi=unit_value(fx_mbc[i].xhi);
+  fx_mbc[i].knee=unit_value(fx_mbc[i].knee);fx_mbc[i].out=unit_value(fx_mbc[i].out);
+  if(fx_mbc[i].solo>MB_BANDS)fx_mbc[i].solo=0u;
  }
  for(unsigned i=0;i<BRK_PAD_V;i++){
   if(fx_pads[i].type>=BRK_NFXT||fx_pads[i].type==FXT_TAPE)brk_fx_slot_defaults(&fx_pads[i],FXT_FILTER);
