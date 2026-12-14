@@ -21,8 +21,10 @@ CHOPPAH BOY is a native SDL2 application. It uses the handheld's SDL game-contro
 | D-pad | Hold slices 1–4 |
 | Y / X / A / B | Hold slices 5–8 |
 | Hold R1 + D-pad / face buttons | Hold slices 9–16 |
+| Left stick | Browse samples |
 | Back | Load selected WAV |
 | Start | Play / stop |
+| Guide | Quit |
 | R1 | Select upper slice bank |
 
-Samples are mono or stereo, 16-bit PCM WAV files in the `samples/` directory. This is the initial native control surface; additional pages and mappings are being implemented natively.
+Samples are WAV files in the `samples/` directory. SDL2 decodes supported WAV formats and converts them to mono 44.1 kHz engine PCM. This is the initial native control surface; additional pages and mappings are being implemented natively.
