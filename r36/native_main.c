@@ -9,6 +9,9 @@
 #include <stdint.h>
 #include <limits.h>
 #include <ctype.h>
+#include <errno.h>
+#include <sys/stat.h>
+#include <sys/types.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -42,9 +45,22 @@ static int16_t *pcm;
 static brk_break_t bank;
 static sample_file_t files[MAX_FILES];
 static unsigned nfiles, selected;
-static char sample_dir[PATH_CAP]="samples", status[160]="Add PCM WAV files to ./samples";
+static char sample_dir[PATH_CAP]="samples", data_dir[PATH_CAP]="data", status[160]="Add WAV files to ./samples";
 static float bpm=120.0f;
 static int running=1, playing;
+#define BOY_STATE_VERSION 1u
+typedef struct {
+ char magic[8];
+ uint32_t version;
+ float bpm;
+ char sample_name[256];
+ brk_step_t steps[BRK_STEPS_PER_BAR];
+ brk_fx_t fx;
+ brk_fxslot_t ext[2];
+ brk_fxx_t more[BRK_FX_SLOTS];
+ brk_mbc_t mbc[BRK_FX_SLOTS];
+ brk_fxslot_t pads[BRK_PAD_V];
+} boy_state_t;
 
 static void message(const char *s){snprintf(status,sizeof status,"%s",s);}
 static int suffix(const char *s,const char *x){size_t a=strlen(s),b=strlen(x);return a>=b&&!strcasecmp(s+a-b,x);}
@@ -243,6 +259,62 @@ static void fx_init(void){
  brk_fx_tempo_ctx(fx,bpm);brk_fx_watch_ctx(fx,fx_selected);
  SDL_UnlockMutex(lock);
 }
+static int state_file_path(char *path,size_t cap){
+ if(mkdir(data_dir,0755)<0&&errno!=EEXIST)return -1;
+ int n=snprintf(path,cap,"%s/state.bin",data_dir);return n>0&&(size_t)n<cap?0:-1;
+}
+static float unit_value(float v){if(v!=v)return 0.0f;if(v<0.0f)return 0.0f;if(v>1.0f)return 1.0f;return v;}
+static void save_state(void){
+ boy_state_t st;char path[PATH_CAP];memset(&st,0,sizeof st);memcpy(st.magic,"CHOPPAH",7);st.version=BOY_STATE_VERSION;st.bpm=bpm;
+ if(nfiles&&selected<nfiles)snprintf(st.sample_name,sizeof st.sample_name,"%s",files[selected].name);
+ SDL_LockMutex(lock);
+ for(unsigned i=0;i<BRK_STEPS_PER_BAR;i++)brk_step_get_ctx(engine,i,&st.steps[i]);
+ st.fx=fx_settings;memcpy(st.ext,fx_ext,sizeof fx_ext);memcpy(st.more,fx_more,sizeof fx_more);memcpy(st.mbc,fx_mbc,sizeof fx_mbc);memcpy(st.pads,fx_pads,sizeof fx_pads);
+ SDL_UnlockMutex(lock);
+ if(state_file_path(path,sizeof path)<0){message("Cannot create data directory");return;}
+ FILE *fp=fopen(path,"wb");if(!fp){message("Cannot save session");return;}
+ size_t wrote=fwrite(&st,1,sizeof st,fp);int closed=fclose(fp)==0;int ok=wrote==sizeof st&&closed;
+ if(!ok){message("Session save failed");return;}message("Session saved");
+}
+static void load_state(void){
+ boy_state_t st;char path[PATH_CAP];if(state_file_path(path,sizeof path)<0)return;
+ FILE *fp=fopen(path,"rb");if(!fp){message("New session");return;}
+ size_t got=fread(&st,1,sizeof st,fp);fclose(fp);
+ if(got!=sizeof st||memcmp(st.magic,"CHOPPAH",7)!=0||st.version!=BOY_STATE_VERSION){message("Session file is incompatible");return;}
+ if(st.bpm>=60.0f&&st.bpm<=200.0f&&st.bpm==st.bpm)bpm=st.bpm;
+ fx_settings=st.fx;memcpy(fx_ext,st.ext,sizeof fx_ext);memcpy(fx_more,st.more,sizeof fx_more);memcpy(fx_mbc,st.mbc,sizeof fx_mbc);memcpy(fx_pads,st.pads,sizeof fx_pads);
+ fx_settings.wet=unit_value(fx_settings.wet);fx_settings.dj=fx_settings.dj< -1.0f?-1.0f:(fx_settings.dj>1.0f?1.0f:fx_settings.dj);
+ fx_settings.flt_target=fx_settings.flt_target< -1.0f?-1.0f:(fx_settings.flt_target>1.0f?1.0f:fx_settings.flt_target);fx_settings.flt_res=unit_value(fx_settings.flt_res);fx_settings.flt_speed=unit_value(fx_settings.flt_speed);fx_settings.dub_fb=fx_settings.dub_fb>0.95f?0.95f:unit_value(fx_settings.dub_fb);fx_settings.dub_tone=unit_value(fx_settings.dub_tone);fx_settings.dub_mix=unit_value(fx_settings.dub_mix);
+ for(unsigned i=0;i<BRK_FX_SAVED;i++){
+  brk_fxslot_t *slot=&fx_settings.slot[i];if(slot->type>=BRK_NFXT||slot->type==FXT_TAPE)brk_fx_slot_defaults(slot,FXT_EMPTY);
+  slot->on=slot->on?1u:0u;slot->mix=unit_value(slot->mix);for(unsigned p=0;p<3;p++)slot->p[p]=unit_value(slot->p[p]);
+ }
+ for(unsigned i=0;i<2;i++){
+  brk_fxslot_t *slot=&fx_ext[i];if(slot->type>=BRK_NFXT||slot->type==FXT_TAPE)brk_fx_slot_defaults(slot,FXT_EMPTY);
+  slot->on=slot->on?1u:0u;slot->mix=unit_value(slot->mix);for(unsigned p=0;p<3;p++)slot->p[p]=unit_value(slot->p[p]);
+ }
+ for(unsigned i=0;i<BRK_FX_SLOTS;i++){
+  fx_more[i].type=fx_slot(i)->type;for(unsigned p=0;p<BRK_FXX;p++)fx_more[i].x[p]=unit_value(fx_more[i].x[p]);
+ }
+ for(unsigned i=0;i<BRK_PAD_V;i++){
+  if(fx_pads[i].type>=BRK_NFXT||fx_pads[i].type==FXT_TAPE)brk_fx_slot_defaults(&fx_pads[i],FXT_FILTER);
+  fx_pads[i].mix=unit_value(fx_pads[i].mix);for(unsigned p=0;p<3;p++)fx_pads[i].p[p]=unit_value(fx_pads[i].p[p]);pad_held[i]=0;
+ }
+ SDL_LockMutex(lock);
+ for(unsigned i=0;i<BRK_STEPS_PER_BAR;i++){
+  brk_step_t *step=&st.steps[i];if(step->slice<BRK_NO_SLICE||step->slice>=16)step->slice=BRK_NO_SLICE;
+  step->on=step->on?1u:0u;if(step->ratchet<1u||step->ratchet>4u)step->ratchet=1u;
+  if(step->prob>100u)step->prob=100u;if(step->pitch< -12)step->pitch=-12;if(step->pitch>12)step->pitch=12;
+  brk_step_set_ctx(engine,i,step);
+ }
+ brk_tempo_ctx(engine,bpm);brk_fx_tempo_ctx(fx,bpm);
+ for(unsigned i=0;i<BRK_PAD_V;i++)brk_fx_set_pad_ctx(fx,i,&fx_pads[i],0u);
+ SDL_UnlockMutex(lock);
+ fx_commit();
+ st.sample_name[sizeof st.sample_name-1]=0;
+ for(unsigned i=0;i<nfiles;i++)if(st.sample_name[0]&&strcmp(files[i].name,st.sample_name)==0){selected=i;load_wav(files[i].path);break;}
+ message("Session restored");
+}
 static void fx_select(int direction){fx_selected=(fx_selected+BRK_FX_SLOTS+(direction>0?1:BRK_FX_SLOTS-1))%BRK_FX_SLOTS;fx_commit();}
 static void fx_cycle_type(void){
  brk_fxslot_t *slot=fx_slot(fx_selected);unsigned type=slot->type;
@@ -274,6 +346,8 @@ static void browse(int direction){if(!nfiles)return;selected=(selected+nfiles+(d
 static int pad_for_key(SDL_Keycode k){switch(k){case SDLK_q:return 0;case SDLK_w:return 1;case SDLK_e:return 2;case SDLK_r:return 3;default:return -1;}}
 static void action(SDL_Keycode k){
  if(k==SDLK_ESCAPE)running=0;
+ else if(k==SDLK_F5)save_state();
+ else if(k==SDLK_F9)load_state();
  else if(k==SDLK_f){fx_page=!fx_page;seq_page=0;message(fx_page?"FX chain":"Performance");}
  else if(k==SDLK_s){seq_page=!seq_page;fx_page=0;message(seq_page?"Step sequencer":"Performance");}
  else if(k==SDLK_SPACE){playing=!playing;SDL_LockMutex(lock);brk_play_ctx(engine,playing);SDL_UnlockMutex(lock);message(playing?"Playing":"Stopped");}
@@ -320,7 +394,7 @@ int main(int argc,char**argv){
  if(!ren){fprintf(stderr,"renderer: %s\n",SDL_GetError());return 1;}
  SDL_AudioSpec want,have;SDL_zero(want);want.freq=44100;want.format=AUDIO_S16SYS;want.channels=2;want.samples=512;want.callback=audio_cb;
  audio=SDL_OpenAudioDevice(NULL,0,&want,&have,0);if(!audio){fprintf(stderr,"audio: %s\n",SDL_GetError());return 1;}
- scan();SDL_PauseAudioDevice(audio,0);
+ scan();load_state();SDL_PauseAudioDevice(audio,0);
  while(running){
   SDL_Event e;
   while(SDL_PollEvent(&e)){
@@ -357,5 +431,5 @@ int main(int argc,char**argv){
   }
   draw();SDL_Delay(8);if(smoke)running=0;
  }
- SDL_Delay(30);SDL_PauseAudioDevice(audio,1);SDL_CloseAudioDevice(audio);if(controller)SDL_GameControllerClose(controller);SDL_DestroyRenderer(ren);SDL_DestroyWindow(win);SDL_DestroyMutex(lock);SDL_Quit();free(pcm);free(dub_mem);free(fx_pool_mem);free(engine_mem);free(fx_mem);return 0;
+ save_state();SDL_Delay(30);SDL_PauseAudioDevice(audio,1);SDL_CloseAudioDevice(audio);if(controller)SDL_GameControllerClose(controller);SDL_DestroyRenderer(ren);SDL_DestroyWindow(win);SDL_DestroyMutex(lock);SDL_Quit();free(pcm);free(dub_mem);free(fx_pool_mem);free(engine_mem);free(fx_mem);return 0;
 }
