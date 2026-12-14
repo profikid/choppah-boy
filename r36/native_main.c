@@ -76,11 +76,13 @@ static void audio_cb(void*u,Uint8*stream,int bytes){
  }
 }
 static void draw(void){
- int w,h;SDL_GetRendererOutputSize(ren,&w,&h);SDL_SetRenderDrawColor(ren,22,19,18,255);SDL_RenderClear(ren);
+ int w,h;char title[320];brk_status_t state;SDL_LockMutex(lock);brk_status_ctx(engine,&state);SDL_UnlockMutex(lock);
+ if(nfiles)snprintf(title,sizeof title,"CHOPPAH BOY | %s | %.1f BPM | %s",files[selected].name,bpm,status);else snprintf(title,sizeof title,"CHOPPAH BOY | %.1f BPM | %s",bpm,status);SDL_SetWindowTitle(win,title);
+ SDL_GetRendererOutputSize(ren,&w,&h);SDL_SetRenderDrawColor(ren,22,19,18,255);SDL_RenderClear(ren);
  SDL_SetRenderDrawColor(ren,42,34,30,255);SDL_Rect head={0,0,w,64};SDL_RenderFillRect(ren,&head);
  SDL_SetRenderDrawColor(ren,230,164,70,255);SDL_Rect mark={22,22,12,20};SDL_RenderFillRect(ren,&mark);
  int m=24,g=8,c=(w-2*m-3*g)/4,top=h/3;
- for(int i=0;i<16;i++){SDL_Rect q={m+(i%4)*(c+g),top+(i/4)*(c/2+g),c,c/2};SDL_SetRenderDrawColor(ren,i==((int)selected%16)?190:70,i==((int)selected%16)?105:78,i==((int)selected%16)?52:72,255);SDL_RenderFillRect(ren,&q);}
+ for(int i=0;i<16;i++){SDL_Rect q={m+(i%4)*(c+g),top+(i/4)*(c/2+g),c,c/2};SDL_SetRenderDrawColor(ren,i==state.slice?230:70,i==state.slice?164:78,i==state.slice?70:72,255);SDL_RenderFillRect(ren,&q);}
  SDL_RenderPresent(ren);
 }
 static void slice_action(int slice,int down){SDL_LockMutex(lock);brk_key_ctx(engine,slice,down);SDL_UnlockMutex(lock);}
