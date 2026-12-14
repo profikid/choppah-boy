@@ -65,6 +65,8 @@ static unsigned midi_clock_intervals;
 static int16_t record_ring[REC_RING_FRAMES*2u];
 static SDL_atomic_t record_read,record_write,record_enabled,record_overflow;
 static FILE *record_fp;
+static const char *capture_target;
+static int capture_error;
 static uint32_t record_bytes;
 static int record_failed;
 static char record_path[PATH_CAP];
@@ -197,6 +199,19 @@ static void draw_text(int x,int y,const char *text,int scale,Uint8 r,Uint8 g,Uin
 static void fill_rect(int x,int y,int w,int h,Uint8 r,Uint8 g,Uint8 b){
  SDL_SetRenderDrawColor(ren,r,g,b,255);SDL_Rect q={x,y,w,h};SDL_RenderFillRect(ren,&q);
 }
+static void present_frame(void){
+ if(capture_target){
+  int w=0,h=0;SDL_GetRendererOutputSize(ren,&w,&h);
+  SDL_Surface *surface=SDL_CreateRGBSurfaceWithFormat(0,w,h,32,SDL_PIXELFORMAT_ARGB8888);
+  if(!surface)capture_error=1;
+  else{
+   if(SDL_RenderReadPixels(ren,NULL,surface->format->format,surface->pixels,surface->pitch)<0||SDL_SaveBMP(surface,capture_target)<0)capture_error=1;
+   SDL_FreeSurface(surface);
+  }
+  capture_target=NULL;
+ }
+ SDL_RenderPresent(ren);
+}
 static void draw_record_badge(int w,int scale){
  if(!record_fp)return;
  fill_rect(w-66*scale,14*scale,52*scale,28*scale,126,42,30);
@@ -230,7 +245,7 @@ static void draw_slice_editor(int w,int h,int scale){
  }else draw_text(24*scale,y0+20*scale,"LOAD A WAV FIRST",2*scale,230,164,70);
  fill_rect(0,h-48*scale,w,48*scale,42,34,30);
  draw_text(20*scale,h-34*scale,"C PAGE  LEFT RIGHT CUT  UP DOWN MOVE  PGUP PGDN FINE  F5 SAVE",scale,236,207,164);
- SDL_RenderPresent(ren);
+ present_frame();
 }
 static void slice_boundary_select(int direction){if(direction>0){if(slice_selected<15u)slice_selected++;}else if(slice_selected>1u)slice_selected--;}
 static void slice_boundary_move(int direction,int fine){
@@ -269,7 +284,7 @@ static void draw(void){
   }
   fill_rect(0,h-48*scale,w,48*scale,42,34,30);
   draw_text(20*scale,h-34*scale,"LEFT RIGHT SLOT  E TYPE  T BYPASS  COMMA PERIOD MIX  W V WET  A BYPASS B TYPE",scale,236,207,164);
-  SDL_RenderPresent(ren);return;
+  present_frame();return;
  }
  if(seq_page){
   fill_rect(0,0,w,76*scale,42,34,30);fill_rect(20*scale,18*scale,9*scale,30*scale,230,164,70);
@@ -290,7 +305,7 @@ static void draw(void){
   }
   fill_rect(0,h-48*scale,w,48*scale,42,34,30);
   draw_text(20*scale,h-36*scale,"S / R3 PAGE  ARROWS STEP  UP DOWN SLICE  ENTER ON  R RATC  P PROB  Z X PITCH",scale,236,207,164);
-  SDL_RenderPresent(ren);return;
+  present_frame();return;
  }
  fill_rect(0,0,w,76*scale,42,34,30);
  fill_rect(20*scale,18*scale,9*scale,30*scale,230,164,70);
@@ -325,7 +340,12 @@ static void draw(void){
  fill_rect(0,h-48*scale,w,48*scale,42,34,30);
  draw_text(20*scale,h-38*scale,status,scale,236,207,164);
  draw_text(20*scale,h-18*scale,"L1 PADS  R1 UPPER BANK  START PLAY  BACK LOAD  GUIDE QUIT",scale,165,148,125);
- SDL_RenderPresent(ren);
+ present_frame();
+}
+static int capture_screen(const char *directory,const char *name){
+ char path[PATH_CAP];int n=snprintf(path,sizeof path,"%s/%s.bmp",directory,name);
+ if(n<=0||(size_t)n>=sizeof path)return -1;
+ capture_target=path;capture_error=0;draw();return capture_error?-1:0;
 }
 static brk_fxslot_t *fx_slot(unsigned slot){return slot<BRK_FX_SAVED?&fx_settings.slot[slot]:&fx_ext[slot-BRK_FX_SAVED];}
 static void fx_commit(void){
@@ -711,6 +731,8 @@ static void action(SDL_Keycode k){
 }
 int main(int argc,char**argv){
  int smoke=argc>1&&!strcmp(argv[1],"--smoke");
+ int capture=argc>1&&!strcmp(argv[1],"--capture-screenshots");
+ const char *capture_dir=capture&&argc>2?argv[2]:NULL;
  int scan_only=argc>1&&!strcmp(argv[1],"--scan-samples");
  int midi_smoke=argc>1&&!strcmp(argv[1],"--midi-smoke");
  int record_smoke=argc>1&&!strcmp(argv[1],"--record-smoke");
@@ -718,7 +740,8 @@ int main(int argc,char**argv){
  int path_len;
  if(env_samples&&env_samples[0]){path_len=snprintf(sample_dir,sizeof sample_dir,"%s",env_samples);if(path_len<0||(size_t)path_len>=sizeof sample_dir){fputs("sample path too long\n",stderr);return 1;}}
  if(env_data&&env_data[0]){path_len=snprintf(data_dir,sizeof data_dir,"%s",env_data);if(path_len<0||(size_t)path_len>=sizeof data_dir){fputs("data path too long\n",stderr);return 1;}}
- if(argc>1&&!smoke&&!scan_only&&!midi_smoke&&!record_smoke){path_len=snprintf(sample_dir,sizeof sample_dir,"%s",argv[1]);if(path_len<0||(size_t)path_len>=sizeof sample_dir){fputs("sample path too long\n",stderr);return 1;}}
+ if(capture&&!capture_dir){fputs("usage: --capture-screenshots DIRECTORY\n",stderr);return 2;}
+ if(argc>1&&!smoke&&!scan_only&&!midi_smoke&&!record_smoke&&!capture){path_len=snprintf(sample_dir,sizeof sample_dir,"%s",argv[1]);if(path_len<0||(size_t)path_len>=sizeof sample_dir){fputs("sample path too long\n",stderr);return 1;}}
  if(scan_only){scan();for(unsigned i=0;i<nfiles;i++)puts(files[i].name);return nfiles?0:1;}
  size_t eb=brk_engine_context_size(),ea=brk_engine_context_alignment(),fb=brk_fx_context_size(),fa=brk_fx_context_alignment();
  if(!eb||!fb||!ea||!fa||eb>SIZE_MAX-(ea-1u)||fb>SIZE_MAX-(fa-1u)){fputs("invalid engine context layout\n",stderr);return 1;}
@@ -733,7 +756,30 @@ int main(int argc,char**argv){
  SDL_AudioSpec want,have;SDL_zero(want);want.freq=44100;want.format=AUDIO_S16SYS;want.channels=2;want.samples=512;want.callback=audio_cb;
  audio=SDL_OpenAudioDevice(NULL,0,&want,&have,0);if(!audio){fprintf(stderr,"audio: %s\n",SDL_GetError());return 1;}
  if(record_smoke){int ok=record_self_test();puts(ok?"WAV recorder smoke passed":"WAV recorder smoke failed");SDL_CloseAudioDevice(audio);if(controller)SDL_GameControllerClose(controller);SDL_DestroyRenderer(ren);SDL_DestroyWindow(win);SDL_DestroyMutex(lock);SDL_Quit();free(dub_mem);free(fx_pool_mem);free(engine_mem);free(fx_mem);return ok?0:1;}
- scan();load_state();midi_init();SDL_PauseAudioDevice(audio,0);
+ scan();
+ if(capture){
+  if(mkdir(capture_dir,0755)<0&&errno!=EEXIST){perror("screenshot directory");return 1;}
+  if(!nfiles||load_wav(files[0].path)<0){fputs("screenshot capture needs at least one readable WAV sample\n",stderr);return 1;}
+  bpm=128.0f;
+  for(unsigned i=0;i<BRK_STEPS_PER_BAR;i++){
+   brk_step_t step;memset(&step,0,sizeof step);step.slice=(int8_t)(i%16u);
+   step.on=(uint8_t)(i%4u==0u||i==6u||i==14u);step.ratchet=(uint8_t)(i==6u?3u:1u);
+   step.prob=(uint8_t)(i==14u?75u:100u);step.pitch=(int8_t)(i==6u?-2:0);brk_step_set_ctx(engine,i,&step);
+  }
+  message("READY TO CHOP");
+  int failed=capture_screen(capture_dir,"01-performance");
+  fx_page=1;seq_page=0;slice_page=0;fx_selected=1u;
+  if(capture_screen(capture_dir,"02-fx-chain")<0)failed=1;
+  fx_page=0;seq_page=1;seq_selected=4u;
+  if(capture_screen(capture_dir,"03-sequencer")<0)failed=1;
+  seq_page=0;slice_page=1;slice_selected=5u;
+  if(capture_screen(capture_dir,"04-slice-editor")<0)failed=1;
+  if(failed)fputs("one or more screenshots could not be saved\n",stderr);
+  SDL_CloseAudioDevice(audio);if(controller)SDL_GameControllerClose(controller);
+  SDL_DestroyRenderer(ren);SDL_DestroyWindow(win);SDL_DestroyMutex(lock);SDL_Quit();
+  free(pcm);free(dub_mem);free(fx_pool_mem);free(engine_mem);free(fx_mem);return failed?1:0;
+ }
+ load_state();midi_init();SDL_PauseAudioDevice(audio,0);
  while(running){
   SDL_Event e;
   while(SDL_PollEvent(&e)){
