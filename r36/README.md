@@ -10,7 +10,8 @@ CHOPPAH BOY is a standalone SDL2 / PortMaster breakbeat instrument. The applicat
 - Sixteen playable slices and a native waveform editor for the 15 internal cut boundaries.
 - Six-slot FX chain, four momentary performance FX pads and per-slot controls.
 - Native one-lane 16-step sequencer with slice, ratchet, probability and pitch per step.
-- BPM and transport controls.
+- BPM and transport controls, including native raw-MIDI Start/Continue/Stop and 24 PPQN clock sync.
+- MIDI notes 36–51 trigger slices 1–16; the first `/dev/snd/midiC*D*` input is auto-detected or selected with `CHOPPAH_MIDI_DEVICE`.
 - Versioned session persistence for the loaded sample, custom slice boundaries, sequencer, BPM and FX state. Writes are atomic and restored values are validated.
 - Desktop build, AArch64 cross-build and PortMaster packaging targets.
 
@@ -30,6 +31,7 @@ Put WAV files in `samples/`; SDL2 decodes supported formats and converts them to
 
 - Arrows: browse samples; Enter: load selected sample.
 - Space: play/stop; - / =: tempo down/up; Escape: quit.
+- MIDI: notes 36–51 trigger slices 1–16; Start/Continue/Stop control transport and MIDI Clock syncs tempo.
 - 1–8: trigger slices; release to stop the held slice.
 - Q/W/E/R: momentary FX pads.
 - F: FX chain; [ / ] select slot, E changes effect, T bypasses, comma/period adjust slot mix, W/V adjust master wet.
@@ -52,4 +54,4 @@ The launcher supplies `CHOPPAH_SAMPLES` and `CHOPPAH_DATA`; the native applicati
 
 ## Remaining native work
 
-MIDI input/clock, sample-pack import and additional codecs, recording, mappings and expanded performance workflows remain to be implemented as native BOY modules. They must use the CHOPPAH SDK and native SDL2/PortMaster interfaces; no FM-1 firmware or simulator is an allowed dependency.
+Sample-pack import and additional codecs, recording, mappings and expanded performance workflows remain to be implemented as native BOY modules. They must use the CHOPPAH SDK and native SDL2/PortMaster interfaces; no FM-1 firmware or simulator is an allowed dependency.
