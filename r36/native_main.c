@@ -16,6 +16,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
+#include <unistd.h>
 #include <dirent.h>
 
 #define BLOCK 256u
@@ -48,6 +49,7 @@ static uint16_t wave_peak[WAVE_BINS];
 static brk_break_t bank;
 static sample_file_t files[MAX_FILES];
 static unsigned nfiles, selected;
+static char loaded_sample[256];
 static char sample_dir[PATH_CAP]="samples", data_dir[PATH_CAP]="data", status[160]="Add WAV files to ./samples";
 static float bpm=120.0f;
 static int running=1, playing;
@@ -110,7 +112,7 @@ static int load_wav(const char *path){
  float bars_f=((float)frames*bpm)/(44100.0f*240.0f);
  uint32_t bars=(uint32_t)(bars_f+0.5f);if(bars<1u)bars=1u;if(bars>4u)bars=4u;bank.bars=bars;
  bank.nslices=16u;for(uint32_t i=0;i<=16u;i++)bank.slice[i]=(uint32_t)(((uint64_t)frames*i)/16u);
- const char*n=strrchr(path,'/');n=n?n+1:path;snprintf(bank.name,sizeof bank.name,"%.12s",n);
+ const char*n=strrchr(path,'/');n=n?n+1:path;snprintf(bank.name,sizeof bank.name,"%.12s",n);snprintf(loaded_sample,sizeof loaded_sample,"%s",n);
  SDL_LockMutex(lock);brk_set_break_ctx(engine,&bank);brk_tempo_ctx(engine,bpm);SDL_UnlockMutex(lock);
  free(old_pcm);
  snprintf(status,sizeof status,"Loaded %.120s",n);return 0;
@@ -314,22 +316,30 @@ static int state_file_path(char *path,size_t cap){
 static float unit_value(float v){if(v!=v)return 0.0f;if(v<0.0f)return 0.0f;if(v>1.0f)return 1.0f;return v;}
 static void save_state(void){
  boy_state_t st;char path[PATH_CAP];memset(&st,0,sizeof st);memcpy(st.magic,"CHOPPAH",7);st.version=BOY_STATE_VERSION;st.bpm=bpm;
- if(nfiles&&selected<nfiles)snprintf(st.sample_name,sizeof st.sample_name,"%s",files[selected].name);
+ snprintf(st.sample_name,sizeof st.sample_name,"%s",loaded_sample);
  SDL_LockMutex(lock);
  for(unsigned i=0;i<BRK_STEPS_PER_BAR;i++)brk_step_get_ctx(engine,i,&st.steps[i]);
  if(bank.pcm)memcpy(st.slice,bank.slice,sizeof st.slice);
  st.fx=fx_settings;memcpy(st.ext,fx_ext,sizeof fx_ext);memcpy(st.more,fx_more,sizeof fx_more);memcpy(st.mbc,fx_mbc,sizeof fx_mbc);memcpy(st.pads,fx_pads,sizeof fx_pads);
  SDL_UnlockMutex(lock);
  if(state_file_path(path,sizeof path)<0){message("Cannot create data directory");return;}
- FILE *fp=fopen(path,"wb");if(!fp){message("Cannot save session");return;}
- size_t wrote=fwrite(&st,1,sizeof st,fp);int closed=fclose(fp)==0;int ok=wrote==sizeof st&&closed;
- if(!ok){message("Session save failed");return;}message("Session saved");
+ char tmp[PATH_CAP];int n=snprintf(tmp,sizeof tmp,"%s.tmp",path);
+ if(n<=0||(size_t)n>=sizeof tmp){message("Session path too long");return;}
+ FILE *fp=fopen(tmp,"wb");if(!fp){message("Cannot save session");return;}
+ size_t wrote=fwrite(&st,1,sizeof st,fp);
+ int flushed=fflush(fp)==0;
+ int synced=flushed&&fsync(fileno(fp))==0;
+ int closed=fclose(fp)==0;
+ if(wrote!=sizeof st||!synced||!closed||rename(tmp,path)<0){
+  remove(tmp);message("Session save failed");return;
+ }
+ message("Session saved");
 }
 static void load_state(void){
  boy_state_t st;char path[PATH_CAP];if(state_file_path(path,sizeof path)<0)return;
  FILE *fp=fopen(path,"rb");if(!fp){message("New session");return;}
- size_t got=fread(&st,1,sizeof st,fp);fclose(fp);
- if(got!=sizeof st||memcmp(st.magic,"CHOPPAH",7)!=0||st.version!=BOY_STATE_VERSION){message("Session file is incompatible");return;}
+ size_t got=fread(&st,1,sizeof st,fp);int extra=fgetc(fp);int read_error=ferror(fp);fclose(fp);
+ if(got!=sizeof st||extra!=EOF||read_error||memcmp(st.magic,"CHOPPAH",7)!=0||st.version!=BOY_STATE_VERSION){message("Session file is incompatible");return;}
  if(st.bpm>=60.0f&&st.bpm<=200.0f&&st.bpm==st.bpm)bpm=st.bpm;
  fx_settings=st.fx;memcpy(fx_ext,st.ext,sizeof fx_ext);memcpy(fx_more,st.more,sizeof fx_more);memcpy(fx_mbc,st.mbc,sizeof fx_mbc);memcpy(fx_pads,st.pads,sizeof fx_pads);
  fx_settings.wet=unit_value(fx_settings.wet);fx_settings.dj=fx_settings.dj< -1.0f?-1.0f:(fx_settings.dj>1.0f?1.0f:fx_settings.dj);
