@@ -25,7 +25,13 @@ The repository now carries the SDK as a pinned submodule at `sdk`. The R36 Makef
 - `ENGINE_BACKEND=local` (default): compiles the preserved Boy `app/dsp` implementation.
 - `ENGINE_BACKEND=sdk`: compiles the pinned SDK sources and gives the SDK's namespaced public headers include precedence.
 
-The SDK backend is opt-in. `make host ENGINE_BACKEND=sdk` proves the complete desktop application links against the SDK's legacy compatibility surface. `make sdk-aarch64-check ENGINE_BACKEND=sdk` syntax-checks all Boy and SDK translation units for the handheld AArch64 target without requiring the PortMaster SDL2 linker bundle. These checks are compile evidence only, not audio parity or device acceptance.
+The SDK backend is opt-in. `make host ENGINE_BACKEND=sdk` proves the complete desktop application links against the SDK's legacy compatibility surface. `make sdk-aarch64-check ENGINE_BACKEND=sdk` compiles the five SDK engine translation units to AArch64 object files. It does **not** compile or link Boy's application translation units for AArch64. The two desktop builds do compile and link the complete application against each backend. These checks are compile evidence only, not audio parity or device acceptance.
+
+## Context API and adapter status
+
+The SDK exposes caller-owned playback contexts (`brk_engine_context_*` and `brk_*_ctx`) and FX contexts (`brk_fx_context_*` and `brk_fx_*_ctx`). Boy's current SDK build still uses the legacy compatibility entry points, which target the SDK's default singleton instances. This is acceptable for the current single-engine opt-in smoke build, but it is not the intended device adapter and does not prove isolated/multiple playback contexts. The current local backend remains the production default.
+
+Before the SDK backend can become a real Boy runtime option, the adapter must own aligned playback/FX memory, initialize and pair exactly one context, route every engine and FX call through that pair, and keep PCM/ADPCM and external FX work buffers alive until the engine releases them. Reset/teardown must happen only after audio rendering has stopped. The UI and platform layer must not call SDK globals directly.
 
 ## Next adapter work
 
@@ -44,6 +50,8 @@ Do not delete, overwrite or silently redirect Boy's current DSP source set.
 - [ ] Local backend still builds and remains the default.
 - [ ] SDK backend host build passes.
 - [ ] All five SDK engine translation units pass the AArch64 compile check.
+- [ ] Boy-owned adapter uses paired caller-owned playback/FX contexts; no legacy singleton calls remain in the SDK device path.
+- [ ] Full Boy application translation units compile and link for AArch64 against the intended PortMaster SDL2 bundle.
 - [ ] API mapping is documented for every Boy call site crossing the engine boundary.
 - [ ] No duplicate or conflicting engine symbols are linked.
 - [ ] Audio render regression checks cover playback, slice changes, FX, split and sample-bank lifetime.

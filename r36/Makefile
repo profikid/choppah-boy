@@ -3,7 +3,7 @@
 #   make host ENGINE_BACKEND=local  desktop build using the preserved local DSP
 #   make host ENGINE_BACKEND=sdk    desktop build against the pinned public SDK
 #   make aarch64 ENGINE_BACKEND=... handheld binary (Zig + SDL2 from CROSS)
-#   make sdk-aarch64-check           compile the complete SDK-backed app for AArch64 without linking SDL2
+#   make sdk-aarch64-check           compile the five SDK engine units for AArch64 (not a full app build)
 #   make port                        PortMaster zip
 #   make sd                          copy the port onto the SD card (SDCARD=...)
 #
@@ -69,8 +69,8 @@ build/choppah.aarch64: $(SRC) $(O2SRC) $(GEN)/r36_font.h $(BACKEND_STAMP)
 	  -I$(CROSS)/include -I$(CROSS)/include/SDL2 -D_REENTRANT -o $@ main.c $(O2ARM)/*.o \
 	  -L$(CROSS)/lib -lSDL2 -lm -lpthread -s
 
-# Compile every Boy translation unit against the SDK for the handheld target ABI.
-# This catches accidental host-only APIs without needing the PortMaster SDL2 linker bundle.
+# Compile the SDK engine translation units for the handheld target ABI.
+# This does not compile Boy app sources or replace the full PortMaster SDL2 link.
 sdk-aarch64-check:
 	@test "$(ENGINE_BACKEND)" = "sdk" || { echo "Use ENGINE_BACKEND=sdk"; exit 2; }
 	@command -v $(firstword $(ZIG)) >/dev/null 2>&1 || { echo "Install Zig or the ziglang Python package"; exit 2; }
