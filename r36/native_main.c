@@ -747,7 +747,7 @@ int main(int argc,char**argv){
     int down=e.type==SDL_CONTROLLERBUTTONDOWN;uint8_t button=e.cbutton.button;
     switch(button){
      case SDL_CONTROLLER_BUTTON_LEFTSHOULDER:lower_pads=down;break;
-     case SDL_CONTROLLER_BUTTON_LEFTSTICK:if(down){fx_page=!fx_page;seq_page=0;slice_page=0;message(fx_page?"FX chain":"Performance");}break;
+     case SDL_CONTROLLER_BUTTON_LEFTSTICK:if(down){if(slice_page){slice_page=0;fx_page=0;seq_page=0;message("Performance");}else if(upper_slices){slice_page=1;fx_page=0;seq_page=0;message("Slice editor");}else{fx_page=!fx_page;seq_page=0;message(fx_page?"FX chain":"Performance");}}break;
      case SDL_CONTROLLER_BUTTON_RIGHTSTICK:if(down){seq_page=!seq_page;fx_page=0;slice_page=0;message(seq_page?"Step sequencer":"Performance");}break;
      case SDL_CONTROLLER_BUTTON_RIGHTSHOULDER:upper_slices=down;break;
      case SDL_CONTROLLER_BUTTON_START:if(down)action(SDLK_SPACE);break;

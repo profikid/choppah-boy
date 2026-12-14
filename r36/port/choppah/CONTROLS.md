@@ -1,11 +1,29 @@
 # CHOPPAH BOY — native controls
 
-CHOPPAH BOY is a native SDL2 application. It uses the handheld's SDL game-controller mapping directly.
+CHOPPAH BOY is a standalone native SDL2 / PortMaster instrument. Playback, sequencing and FX use caller-owned contexts from CHOPPAH SDK; the app does not load FM-1 firmware or a simulator.
+
+## Performance
+
+- D-pad + Y / X / A / B: hold slices 1–8.
+- Hold R1: select the upper slice bank (slices 9–16).
+- Release a button to stop its held slice.
+- Start: play / stop transport.
+- Left stick: browse WAV samples; Back: load the highlighted sample.
+- Hold L1 + Y / X / A / B: momentary FX pads.
+- Hold L1 + Back: start / stop stereo output recording.
+- Guide: quit.
+
+## Pages
+
+- L3: open FX chain; press L3 again to return to performance.
+- R3: open the one-lane 16-step sequencer; press R3 again to return.
+- Hold R1 + press L3: open the waveform slice editor. Press L3 to leave it.
+- In the slice editor, D-pad left/right selects one of the 15 internal cut points; up/down moves it. Hold R1 for fine movement.
 
 ## FX chain and pads
 
 - Keyboard Q / W / E / R: hold one of four FX pads.
-- Press F (or click L3) to open the six-slot FX chain; press S (or click R3) to open the one-lane 16-step sequencer. Left/right selects a slot; E cycles its effect; T bypasses it; comma/period change slot mix; W/V change master wet.
+- F: open the six-slot FX chain. Left/right selects a slot; E cycles its effect; T bypasses it; comma/period change slot mix; W/V change master wet.
 - Hold L1 and press Y/X/A/B for the four momentary FX pads. Release the face button to release its effect.
 
 ## Sequencer
@@ -20,17 +38,20 @@ CHOPPAH BOY is a native SDL2 application. It uses the handheld's SDL game-contro
 
 ## Slice editor
 
-- C: open/close the waveform slice editor.
+- C: open/close the waveform slice editor on keyboard.
 - Left / right: select one of the 15 internal cut points.
 - Up / down: move the selected cut point while preserving ordered, non-overlapping slices.
-- Hold R1 + up/down: fine controller adjustment.
 - Page Up / Page Down: fine adjustment.
 - Custom cut points are included in session saves.
 
-## Session
+## Recording, MIDI and session
 
-- F5: save session state.
-- F9: restore session state.
+- M: start / stop recording the final stereo output.
+- Controller L1 + Back: start / stop recording.
+- Recordings are 44.1 kHz stereo 16-bit WAV files under `data/recording-*.wav`.
+- MIDI notes 36–51 trigger slices 1–16; MIDI Start / Continue / Stop control transport and 24 PPQN MIDI Clock controls tempo.
+- MIDI input auto-detects the first `/dev/snd/midiC*D*` device. Set `CHOPPAH_MIDI_DEVICE` to select a specific raw-MIDI device.
+- F5: save session; F9: restore session.
 - Session state is saved on exit and restored at startup in `data/state.bin`.
 
 ## Keyboard
@@ -43,21 +64,11 @@ CHOPPAH BOY is a native SDL2 application. It uses the handheld's SDL game-contro
 | Space | Play / stop |
 | 1–8 | Hold slices 1–8 (release to stop) |
 | - / = | Tempo down / up |
-| Escape | Quit |
+| M | Start / stop recording |
+| F | FX chain |
+| S | Step sequencer |
 | C | Waveform slice editor |
 | F5 / F9 | Save / restore session |
+| Escape | Quit |
 
-## Game controller
-
-| Control | Action |
-|---|---|
-| D-pad | Hold slices 1–4 |
-| Y / X / A / B | Hold slices 5–8 |
-| Hold R1 + D-pad / face buttons | Hold slices 9–16 |
-| Left stick | Browse samples |
-| Back | Load selected WAV |
-| Start | Play / stop |
-| Guide | Quit |
-| R1 | Select upper slice bank |
-
-Samples are WAV files in the `samples/` directory. SDL2 decodes supported WAV formats and converts them to mono 44.1 kHz engine PCM. The native app owns its UI and input. It links only CHOPPAH SDK for playback, sequencing and DSP; it does not use FM-1 firmware or a simulator.
+Samples are WAV files in the `samples/` directory or in pack folders up to two directory levels deep. SDL2 decodes supported WAV formats and converts them to mono 44.1 kHz engine PCM. The native app owns its UI, controls, audio, MIDI input, recording and storage; CHOPPAH SDK is its only shared engine implementation.
