@@ -16,6 +16,7 @@ CHOPPAH BOY is a native SDL2 application. It uses the handheld's SDL game-contro
 - R / controller B: cycle ratchet 1–4.
 - P / controller X: cycle probability.
 - Z / X: pitch down/up.
+- Controller D-pad: left/right selects step, up/down changes slice. A toggles, B ratchets, X changes probability and Y changes pitch.
 
 ## Keyboard
 
