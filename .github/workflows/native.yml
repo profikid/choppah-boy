@@ -78,14 +78,39 @@ jobs:
           CHOPPAH_SAMPLES: ${{ github.workspace }}/r36/build/screenshot-samples
           CHOPPAH_DATA: ${{ github.workspace }}/r36/build/screenshot-data
         run: xvfb-run -a ./build/choppah.host --capture-screenshots "$GITHUB_WORKSPACE/docs/imgs"
-      - name: Convert captures to optimized PNG
+      - name: Convert captures and generate README gallery
         run: |
           python3 - <<'PY'
           from pathlib import Path
           from PIL import Image
-          for bmp in sorted(Path("docs/imgs").glob("*.bmp")):
+          import re
+          image_dir = Path("docs/imgs")
+          manifest = image_dir / "screens.tsv"
+          entries = []
+          for line in manifest.read_text().splitlines():
+              slug, title = line.split("\t", 1)
+              bmp = image_dir / f"{slug}.bmp"
+              if not bmp.is_file():
+                  raise SystemExit(f"registered screen was not captured: {slug}")
               Image.open(bmp).convert("RGB").save(bmp.with_suffix(".png"), optimize=True)
               bmp.unlink()
+              entries.append((title, f"{slug}.png"))
+          if not entries:
+              raise SystemExit("screen registry is empty")
+          rows = ["| " + " | ".join(title for title, _ in entries[i:i+2]) + " |" for i in range(0, len(entries), 2)]
+          gallery = []
+          for i in range(0, len(entries), 2):
+              group = entries[i:i+2]
+              gallery.append("| " + " | ".join(f"![CHOPPAH BOY {title} screen](docs/imgs/{slug})" for title, slug in group) + " |")
+              gallery.append("| " + " | ".join("---" for _ in group) + " |")
+          readme = Path("README.md")
+          text = readme.read_text()
+          text, count = re.subn(r"<!-- BOY_SCREEN_GALLERY_START -->.*?<!-- BOY_SCREEN_GALLERY_END -->",
+              "<!-- BOY_SCREEN_GALLERY_START -->\\n" + "\\n".join(gallery) + "\\n<!-- BOY_SCREEN_GALLERY_END -->",
+              text, flags=re.S)
+          if count != 1:
+              raise SystemExit("README gallery markers missing or duplicated")
+          readme.write_text(text)
           PY
       - name: Upload screenshot artifact
         uses: actions/upload-artifact@v4

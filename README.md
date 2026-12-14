@@ -4,7 +4,10 @@ CHOPPAH BOY is a standalone native breakbeat instrument for Linux handhelds and 
 
 ## Screenshots
 
-Captured from the running native SDL2 application renderer in CI using a deterministic demo break (not mockups).
+Captured from the running native SDL2 application renderer in CI using a deterministic demo break. The gallery is generated from the native screen registry; adding a registered screen automatically adds its capture and README entry.
+
+<!-- BOY_SCREEN_GALLERY_START -->
+<!-- BOY_SCREEN_GALLERY_END -->
 
 | Performance | FX chain |
 | --- | --- |

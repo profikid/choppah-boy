@@ -342,6 +342,21 @@ static void draw(void){
  draw_text(20*scale,h-18*scale,"L1 PADS  R1 UPPER BANK  START PLAY  BACK LOAD  GUIDE QUIT",scale,165,148,125);
  present_frame();
 }
+typedef enum { BOY_SCREEN_PERFORMANCE=0, BOY_SCREEN_FX_CHAIN, BOY_SCREEN_SEQUENCER, BOY_SCREEN_SLICE_EDITOR } boy_screen_id_t;
+typedef struct { boy_screen_id_t id; const char *slug; const char *title; } boy_screen_t;
+/* One registry drives screen identity, capture order, and generated documentation. */
+static const boy_screen_t boy_screens[]={
+ {BOY_SCREEN_PERFORMANCE,"01-performance","Performance"},
+ {BOY_SCREEN_FX_CHAIN,"02-fx-chain","FX chain"},
+ {BOY_SCREEN_SEQUENCER,"03-sequencer","Step sequencer"},
+ {BOY_SCREEN_SLICE_EDITOR,"04-slice-editor","Slice editor"}
+};
+#define BOY_SCREEN_COUNT (sizeof boy_screens/sizeof boy_screens[0])
+static boy_screen_id_t active_screen=BOY_SCREEN_PERFORMANCE;
+static void show_screen(boy_screen_id_t id){
+ active_screen=id;fx_page=id==BOY_SCREEN_FX_CHAIN;seq_page=id==BOY_SCREEN_SEQUENCER;slice_page=id==BOY_SCREEN_SLICE_EDITOR;
+ message(boy_screens[(unsigned)id].title);
+}
 static int capture_screen(const char *directory,const char *name){
  char path[PATH_CAP];int n=snprintf(path,sizeof path,"%s/%s.bmp",directory,name);
  if(n<=0||(size_t)n>=sizeof path)return -1;
@@ -686,9 +701,9 @@ static void action(SDL_Keycode k){
  if(k==SDLK_ESCAPE)running=0;
  else if(k==SDLK_F5)save_state();
  else if(k==SDLK_F9)load_state();
- else if(k==SDLK_f){fx_page=!fx_page;seq_page=0;message(fx_page?"FX chain":"Performance");}
- else if(k==SDLK_s){seq_page=!seq_page;slice_page=0;fx_page=0;message(seq_page?"Step sequencer":"Performance");}
- else if(k==SDLK_c){slice_page=!slice_page;seq_page=0;fx_page=0;message(slice_page?"Slice editor":"Performance");}
+ else if(k==SDLK_f){show_screen(active_screen==BOY_SCREEN_FX_CHAIN?BOY_SCREEN_PERFORMANCE:BOY_SCREEN_FX_CHAIN);}
+ else if(k==SDLK_s){show_screen(active_screen==BOY_SCREEN_SEQUENCER?BOY_SCREEN_PERFORMANCE:BOY_SCREEN_SEQUENCER);}
+ else if(k==SDLK_c){show_screen(active_screen==BOY_SCREEN_SLICE_EDITOR?BOY_SCREEN_PERFORMANCE:BOY_SCREEN_SLICE_EDITOR);}
  else if(k==SDLK_SPACE){playing=!playing;SDL_LockMutex(lock);brk_play_ctx(engine,playing);SDL_UnlockMutex(lock);message(playing?"Playing":"Stopped");}
  else if(k==SDLK_m)record_toggle();
  else if(slice_page){
@@ -767,13 +782,21 @@ int main(int argc,char**argv){
    step.prob=(uint8_t)(i==14u?75u:100u);step.pitch=(int8_t)(i==6u?-2:0);brk_step_set_ctx(engine,i,&step);
   }
   message("READY TO CHOP");
-  int failed=capture_screen(capture_dir,"01-performance");
-  fx_page=1;seq_page=0;slice_page=0;fx_selected=1u;
-  if(capture_screen(capture_dir,"02-fx-chain")<0)failed=1;
-  fx_page=0;seq_page=1;seq_selected=4u;
-  if(capture_screen(capture_dir,"03-sequencer")<0)failed=1;
-  seq_page=0;slice_page=1;slice_selected=5u;
-  if(capture_screen(capture_dir,"04-slice-editor")<0)failed=1;
+  int failed=0;FILE *manifest=NULL;char manifest_path[PATH_CAP];
+  int manifest_len=snprintf(manifest_path,sizeof manifest_path,"%s/screens.tsv",capture_dir);
+  if(manifest_len<=0||(size_t)manifest_len>=sizeof manifest_path)failed=1;
+  else manifest=fopen(manifest_path,"w");
+  if(!manifest)failed=1;
+  for(unsigned i=0;i<BOY_SCREEN_COUNT;i++){
+   const boy_screen_t *screen=&boy_screens[i];
+   show_screen(screen->id);
+   if(screen->id==BOY_SCREEN_FX_CHAIN)fx_selected=1u;
+   else if(screen->id==BOY_SCREEN_SEQUENCER)seq_selected=4u;
+   else if(screen->id==BOY_SCREEN_SLICE_EDITOR)slice_selected=5u;
+   if(manifest)fprintf(manifest,"%s\t%s\n",screen->slug,screen->title);
+   if(capture_screen(capture_dir,screen->slug)<0)failed=1;
+  }
+  if(manifest)fclose(manifest);
   if(failed)fputs("one or more screenshots could not be saved\n",stderr);
   SDL_CloseAudioDevice(audio);if(controller)SDL_GameControllerClose(controller);
   SDL_DestroyRenderer(ren);SDL_DestroyWindow(win);SDL_DestroyMutex(lock);SDL_Quit();
@@ -793,8 +816,8 @@ int main(int argc,char**argv){
     int down=e.type==SDL_CONTROLLERBUTTONDOWN;uint8_t button=e.cbutton.button;
     switch(button){
      case SDL_CONTROLLER_BUTTON_LEFTSHOULDER:lower_pads=down;break;
-     case SDL_CONTROLLER_BUTTON_LEFTSTICK:if(down){if(slice_page){slice_page=0;fx_page=0;seq_page=0;message("Performance");}else if(upper_slices){slice_page=1;fx_page=0;seq_page=0;message("Slice editor");}else{fx_page=!fx_page;seq_page=0;message(fx_page?"FX chain":"Performance");}}break;
-     case SDL_CONTROLLER_BUTTON_RIGHTSTICK:if(down){seq_page=!seq_page;fx_page=0;slice_page=0;message(seq_page?"Step sequencer":"Performance");}break;
+     case SDL_CONTROLLER_BUTTON_LEFTSTICK:if(down){if(slice_page){show_screen(BOY_SCREEN_PERFORMANCE);}else if(upper_slices){show_screen(BOY_SCREEN_SLICE_EDITOR);}else{show_screen(active_screen==BOY_SCREEN_FX_CHAIN?BOY_SCREEN_PERFORMANCE:BOY_SCREEN_FX_CHAIN);}}break;
+     case SDL_CONTROLLER_BUTTON_RIGHTSTICK:if(down){show_screen(active_screen==BOY_SCREEN_SEQUENCER?BOY_SCREEN_PERFORMANCE:BOY_SCREEN_SEQUENCER);}break;
      case SDL_CONTROLLER_BUTTON_RIGHTSHOULDER:upper_slices=down;break;
      case SDL_CONTROLLER_BUTTON_START:if(down)action(SDLK_SPACE);break;
      case SDL_CONTROLLER_BUTTON_GUIDE:if(down)action(SDLK_ESCAPE);break;
