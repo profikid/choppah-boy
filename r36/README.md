@@ -20,7 +20,7 @@ mkdir -p samples
 ./build/choppah.host ./samples
 ```
 
-Put WAV files in `samples/`; SDL2 decodes supported formats and converts them to mono 44.1 kHz engine PCM. Controls: arrows browse, Enter loads, Space plays/stops, 1–8 trigger slices (release to stop), +/- changes tempo, Escape quits. On a controller, D-pad + face buttons trigger slices 1–8; hold R1 for slices 9–16; left stick browses, Back loads, Start plays/stops, Guide quits.
+Put WAV files in `samples/`; SDL2 decodes supported formats and converts them to mono 44.1 kHz engine PCM. Controls: arrows browse, Enter loads, Space plays/stops, 1–8 trigger slices (release to stop), +/- changes tempo, Escape quits. On a controller, D-pad + face buttons trigger slices 1–8; hold R1 for slices 9–16; hold L1 + face buttons for four momentary FX pads. Left stick browses, Back loads, Start plays/stops, L3 opens the FX chain, Guide quits. Keyboard Q/W/E/R are FX pads; F opens the FX page; [ / ] select slots, E cycles effect, T bypasses, comma/period adjust mix and W/S adjust master wet.
 
 ## PortMaster
 
