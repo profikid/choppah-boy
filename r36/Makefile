@@ -45,7 +45,7 @@ BACKEND_STAMP := build/.engine-backend-$(ENGINE_BACKEND)
 SRC      := main.c input.c saves.c bank.c draw.c view.c editor.c menu.c
 WARN     := -Wall -Wno-unused-function -Wno-unused-parameter -Wno-unused-variable -Wno-sign-compare -Wno-missing-field-initializers
 
-.PHONY: host aarch64 sdk-aarch64-check sdk-aarch64-app-check port sd clean font
+.PHONY: host aarch64 sdk-aarch64-check sdk-aarch64-app-check sdk-aarch64-link-check port sd clean font
 
 font: $(GEN)/r36_font.h
 $(GEN)/r36_font.h: tools/gen_font.py
@@ -65,11 +65,22 @@ build/choppah.host: $(SRC) $(O2SRC) $(GEN)/r36_font.h $(BACKEND_STAMP)
 
 aarch64: build/choppah.aarch64
 build/choppah.aarch64: $(SRC) $(O2SRC) $(GEN)/r36_font.h $(BACKEND_STAMP)
+	@test -f $(CROSS)/include/SDL2/SDL.h || { echo "Missing SDL2 headers under $(CROSS)/include/SDL2"; exit 2; }
+	@test -f $(CROSS)/lib/libSDL2-2.0.so.0 || { echo "Missing AArch64 PortMaster SDL2 library under $(CROSS)/lib"; exit 2; }
+	@ln -sf libSDL2-2.0.so.0 $(CROSS)/lib/libSDL2.so
 	@mkdir -p $(O2ARM)
 	for f in $(O2SRC); do $(ZIG) cc -target aarch64-linux-gnu.2.29 -mcpu=cortex_a35 -O2 -std=c99 -w $(FWFLAGS) $(INC) -c $$f -o $(O2ARM)/$$(basename $$f .c).o || exit 1; done
 	$(ZIG) cc -target aarch64-linux-gnu.2.29 -mcpu=cortex_a35 -O2 -std=gnu99 $(WARN) $(FWFLAGS) $(INC) \
 	  -I$(CROSS)/include -I$(CROSS)/include/SDL2 -D_REENTRANT -o $@ main.c $(O2ARM)/*.o \
 	  -L$(CROSS)/lib -lSDL2 -lm -lpthread -s
+
+# Full SDK-backed Boy link against the same SDL2 bundle used by the PortMaster
+# consumer build. This is a real executable link, unlike the header-only app check.
+sdk-aarch64-link-check:
+	@test "$(ENGINE_BACKEND)" = "sdk" || { echo "Use ENGINE_BACKEND=sdk"; exit 2; }
+	@test -f $(CROSS)/include/SDL2/SDL.h || { echo "Missing PortMaster SDL2 headers under $(CROSS)/include/SDL2"; exit 2; }
+	@test -f $(CROSS)/lib/libSDL2-2.0.so.0 || { echo "Missing PortMaster AArch64 SDL2 library under $(CROSS)/lib"; exit 2; }
+	$(MAKE) aarch64 ENGINE_BACKEND=sdk CROSS="$(CROSS)"
 
 # Compile the SDK engine translation units for the handheld target ABI.
 # This does not compile Boy app sources or replace the full PortMaster SDL2 link.
