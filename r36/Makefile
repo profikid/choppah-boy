@@ -37,7 +37,7 @@ SDK_SRC := \
   $(SDK)/src/engine/brk_fx_defaults.c \
   $(SDK)/src/engine/brk_math.c \
   $(SDK)/src/engine/brk_split.c
-SDK_FLAGS := -DCHOPPAH_NO_LEGACY_DEFAULT_CONTEXT=1 -I$(SDK)/include
+SDK_FLAGS := -I$(SDK)/include
 SDL_CFLAGS := $(shell pkg-config --cflags sdl2)
 SDL_LIBS := $(shell pkg-config --libs sdl2)
 .PHONY: host aarch64 port sd clean sdk-native-smoke
