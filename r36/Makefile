@@ -29,7 +29,25 @@ ifeq ($(ENGINE_BACKEND),sdk)
 ifeq ($(wildcard $(SDK)/src/engine/brk.c),)
 $(error ENGINE_BACKEND=sdk requires the sdk submodule at $(SDK); run git submodule update --init sdk)
 endif
-O2SRC    := $(SDK)/src/engine/adpcm.c $(SDK)/src/engine/brk.c $(SDK)/src/engine/brk_fx.c $(SDK)/src/engine/brk_math.c $(SDK)/src/engine/brk_split.c
+O2SRC    := $(SDK)/src/engine/adpcm.c \
+  $(SDK)/src/engine/brk.c \
+  $(SDK)/src/engine/brk_api.c \
+  $(SDK)/src/engine/brk_context.c \
+  $(SDK)/src/engine/brk_defaults.c \
+  $(SDK)/src/engine/brk_fx.c \
+  $(SDK)/src/engine/brk_fx_api.c \
+  $(SDK)/src/engine/brk_fx_defaults.c \
+  $(SDK)/src/engine/brk_fx_filter.c \
+  $(SDK)/src/engine/brk_fx_presets.c \
+  $(SDK)/src/engine/brk_generator.c \
+  $(SDK)/src/engine/brk_handoff.c \
+  $(SDK)/src/engine/brk_layer_api.c \
+  $(SDK)/src/engine/brk_layer_render.c \
+  $(SDK)/src/engine/brk_math.c \
+  $(SDK)/src/engine/brk_scheduler.c \
+  $(SDK)/src/engine/brk_scratch.c \
+  $(SDK)/src/engine/brk_split.c \
+  $(SDK)/src/engine/brk_voice_render.c
 # The SDK's namespaced headers must win over the preserved flat compatibility headers in app/dsp.
 INC      := -I$(SDK)/include/choppah/engine -I$(SDK)/include $(INC)
 else ifeq ($(ENGINE_BACKEND),local)
