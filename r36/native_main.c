@@ -19,10 +19,13 @@
 #include <unistd.h>
 #include <fcntl.h>
 #include <dirent.h>
+#include <time.h>
 
 #define BLOCK 256u
 #define MAX_FILES 512u
 #define PATH_CAP 1024u
+#define REC_RING_FRAMES 262144u
+#define REC_RING_MASK (REC_RING_FRAMES-1u)
 typedef struct { char path[PATH_CAP], name[256]; } sample_file_t;
 static SDL_Window *win;
 static SDL_Renderer *ren;
@@ -59,6 +62,12 @@ static uint8_t midi_status,midi_data[2],midi_needed,midi_have;
 static uint16_t midi_held;
 static uint64_t midi_last_clock,midi_clock_sum,midi_clock_frequency;
 static unsigned midi_clock_intervals;
+static int16_t record_ring[REC_RING_FRAMES*2u];
+static SDL_atomic_t record_read,record_write,record_enabled,record_overflow;
+static FILE *record_fp;
+static uint32_t record_bytes;
+static int record_failed;
+static char record_path[PATH_CAP];
 #define BOY_STATE_VERSION 2u
 typedef struct {
  char magic[8];
@@ -149,7 +158,17 @@ static void audio_cb(void*u,Uint8*stream,int bytes){
  (void)u;int16_t*out=(int16_t*)stream;unsigned frames=(unsigned)bytes/4,done=0;
  while(done<frames){unsigned n=frames-done;if(n>BLOCK)n=BLOCK;float mono[BLOCK],echo[BLOCK],verb[BLOCK],l[BLOCK],r[BLOCK];brk_status_t state;
   SDL_LockMutex(lock);brk_engine_context_render(engine,mono,n);brk_sends_ctx(engine,echo,verb);brk_status_ctx(engine,&state);brk_fx_process_ctx(fx,mono,NULL,echo,verb,NULL,l,r,n,state.pads);SDL_UnlockMutex(lock);
-  for(unsigned i=0;i<n;i++){float a=l[i],b=r[i];if(a>1)a=1;if(a< -1)a=-1;if(b>1)b=1;if(b< -1)b=-1;out[(done+i)*2]=(int16_t)(a*32767);out[(done+i)*2+1]=(int16_t)(b*32767);}done+=n;
+  for(unsigned i=0;i<n;i++){float a=l[i],b=r[i];if(a>1)a=1;if(a< -1)a=-1;if(b>1)b=1;if(b< -1)b=-1;out[(done+i)*2]=(int16_t)(a*32767);out[(done+i)*2+1]=(int16_t)(b*32767);}
+  if(SDL_AtomicGet(&record_enabled)){
+   uint32_t w=(uint32_t)SDL_AtomicGet(&record_write),ridx=(uint32_t)SDL_AtomicGet(&record_read);
+   for(unsigned i=0;i<n;i++){
+    uint32_t next=(w+1u)&REC_RING_MASK;
+    if(next==ridx){SDL_AtomicSet(&record_overflow,1);SDL_AtomicSet(&record_enabled,0);break;}
+    record_ring[w*2u]=out[(done+i)*2u];record_ring[w*2u+1u]=out[(done+i)*2u+1u];w=next;
+   }
+   SDL_AtomicSet(&record_write,(int)w);
+  }
+  done+=n;
  }
 }
 /* Compact built-in 3x5 font keeps the handheld UI independent of optional SDL_ttf packages. */
@@ -178,9 +197,14 @@ static void draw_text(int x,int y,const char *text,int scale,Uint8 r,Uint8 g,Uin
 static void fill_rect(int x,int y,int w,int h,Uint8 r,Uint8 g,Uint8 b){
  SDL_SetRenderDrawColor(ren,r,g,b,255);SDL_Rect q={x,y,w,h};SDL_RenderFillRect(ren,&q);
 }
+static void draw_record_badge(int w,int scale){
+ if(!record_fp)return;
+ fill_rect(w-66*scale,14*scale,52*scale,28*scale,126,42,30);
+ draw_text(w-60*scale,21*scale,"REC",2*scale,255,220,190);
+}
 static void draw_slice_editor(int w,int h,int scale){
  char line[96];fill_rect(0,0,w,76*scale,42,34,30);fill_rect(20*scale,18*scale,9*scale,30*scale,230,164,70);
- draw_text(40*scale,18*scale,"SLICE EDITOR",3*scale,244,222,190);
+ draw_text(40*scale,18*scale,"SLICE EDITOR",3*scale,244,222,190);draw_record_badge(w,scale);
  snprintf(line,sizeof line,"SLICE %02u",slice_selected);draw_text(w-120*scale,20*scale,line,2*scale,230,164,70);
  draw_text(24*scale,96*scale,"WAVEFORM / 16 CUTS",2*scale,191,151,108);
  int x0=24*scale,x1=w-24*scale,y0=132*scale,y1=h-112*scale;
@@ -232,7 +256,7 @@ static void draw(void){
  if(fx_page){
   fill_rect(0,0,w,76*scale,42,34,30);fill_rect(20*scale,18*scale,9*scale,30*scale,230,164,70);
   draw_text(40*scale,18*scale,"FX CHAIN",3*scale,244,222,190);
-  snprintf(line,sizeof line,"WET %d",(int)(fx_settings.wet*100.0f));draw_text(w-100*scale,20*scale,line,2*scale,230,164,70);
+  snprintf(line,sizeof line,"WET %d",(int)(fx_settings.wet*100.0f));draw_text(w-100*scale,20*scale,line,2*scale,230,164,70);draw_record_badge(w,scale);
   int gx=24*scale,gy=110*scale,gap=12*scale,cw=(w-2*gx-2*gap)/3,ch=(h-190*scale-gap)/2;
   for(unsigned i=0;i<BRK_FX_SLOTS;i++){
    brk_fxslot_t *slot=fx_slot(i);int x=gx+(int)(i%3)*(cw+gap),y=gy+(int)(i/3)*(ch+gap);
@@ -250,7 +274,7 @@ static void draw(void){
  if(seq_page){
   fill_rect(0,0,w,76*scale,42,34,30);fill_rect(20*scale,18*scale,9*scale,30*scale,230,164,70);
   draw_text(40*scale,18*scale,"STEP SEQUENCER",3*scale,244,222,190);
-  snprintf(line,sizeof line,"BPM %.1f",bpm);draw_text(w-120*scale,20*scale,line,2*scale,230,164,70);
+  snprintf(line,sizeof line,"BPM %.1f",bpm);draw_text(w-120*scale,20*scale,line,2*scale,230,164,70);draw_record_badge(w,scale);draw_record_badge(w,scale);
   draw_text(24*scale,100*scale,"ONE LANE  16 STEPS",2*scale,191,151,108);
   brk_step_t steps[BRK_STEPS_PER_BAR];SDL_LockMutex(lock);for(unsigned i=0;i<BRK_STEPS_PER_BAR;i++)brk_step_get_ctx(engine,i,&steps[i]);SDL_UnlockMutex(lock);
   int left=20*scale,gap=2*scale,cw=(w-40*scale-15*gap)/16,top=150*scale,ch=110*scale;
@@ -341,6 +365,76 @@ static int state_file_path(char *path,size_t cap){
  if(mkdir(data_dir,0755)<0&&errno!=EEXIST)return -1;
  int n=snprintf(path,cap,"%s/state.bin",data_dir);return n>0&&(size_t)n<cap?0:-1;
 }
+static void put_u16le(uint8_t *p,uint16_t v){p[0]=(uint8_t)v;p[1]=(uint8_t)(v>>8);}
+static void put_u32le(uint8_t *p,uint32_t v){p[0]=(uint8_t)v;p[1]=(uint8_t)(v>>8);p[2]=(uint8_t)(v>>16);p[3]=(uint8_t)(v>>24);}
+static int record_header(FILE *fp,uint32_t bytes){
+ uint8_t h[44]={0};memcpy(h,"RIFF",4);put_u32le(h+4,36u+bytes);memcpy(h+8,"WAVEfmt ",8);
+ put_u32le(h+16,16u);put_u16le(h+20,1u);put_u16le(h+22,2u);put_u32le(h+24,44100u);
+ put_u32le(h+28,176400u);put_u16le(h+32,4u);put_u16le(h+34,16u);memcpy(h+36,"data",4);put_u32le(h+40,bytes);
+ return fseek(fp,0,SEEK_SET)==0&&fwrite(h,1,sizeof h,fp)==sizeof h?0:-1;
+}
+static void record_finish(void){
+ if(!record_fp)return;
+ FILE *fp=record_fp;record_fp=NULL;
+ int header_ok=record_header(fp,record_bytes)==0&&fflush(fp)==0;
+ int close_ok=fclose(fp)==0;
+ if(header_ok&&close_ok&&!record_failed&&!SDL_AtomicGet(&record_overflow))snprintf(status,sizeof status,"Saved %.110s",record_path);
+ else snprintf(status,sizeof status,"Partial recording: %.100s",record_path);
+}
+static void record_drain(void){
+ if(!record_fp)return;
+ uint32_t r=(uint32_t)SDL_AtomicGet(&record_read);
+ for(;;){
+  uint32_t w=(uint32_t)SDL_AtomicGet(&record_write);if(r==w)break;
+  uint32_t count=w>r?w-r:REC_RING_FRAMES-r;
+  uint32_t max_frames=(UINT32_MAX-36u-record_bytes)/4u;
+  if(!max_frames){record_failed=1;SDL_AtomicSet(&record_enabled,0);break;}
+  if(count>max_frames){count=max_frames;record_failed=1;SDL_AtomicSet(&record_enabled,0);}
+  size_t wrote=fwrite(&record_ring[r*2u],4u,count,record_fp);
+  record_bytes+=(uint32_t)wrote*4u;r=(r+(uint32_t)wrote)&REC_RING_MASK;SDL_AtomicSet(&record_read,(int)r);
+  if(wrote!=count){record_failed=1;SDL_AtomicSet(&record_enabled,0);break;}
+ }
+ if(!SDL_AtomicGet(&record_enabled))record_finish();
+}
+static void record_start(void){
+ char state_path[PATH_CAP],stamp[32];time_t now=time(NULL);struct tm local;
+ if(state_file_path(state_path,sizeof state_path)<0||!localtime_r(&now,&local)||!strftime(stamp,sizeof stamp,"%Y%m%d-%H%M%S",&local)){message("Cannot create recording path");return;}
+ int fd=-1;
+ for(unsigned i=0;i<1000u;i++){
+  int n=snprintf(record_path,sizeof record_path,"%s/recording-%s-%03u.wav",data_dir,stamp,i);
+  if(n<=0||(size_t)n>=sizeof record_path)break;
+  fd=open(record_path,O_CREAT|O_EXCL|O_WRONLY,0644);
+  if(fd>=0)break;
+  if(errno!=EEXIST)break;
+ }
+ if(fd<0){message("Cannot create recording file");return;}
+ record_fp=fdopen(fd,"wb");
+ if(!record_fp){close(fd);unlink(record_path);message("Cannot open recording stream");return;}
+ record_bytes=0;record_failed=0;
+ SDL_AtomicSet(&record_overflow,0);
+ if(record_header(record_fp,0u)<0||fflush(record_fp)!=0){fclose(record_fp);record_fp=NULL;unlink(record_path);message("Cannot initialize WAV recording");return;}
+ SDL_LockAudioDevice(audio);
+ SDL_AtomicSet(&record_read,0);SDL_AtomicSet(&record_write,0);SDL_AtomicSet(&record_enabled,1);
+ SDL_UnlockAudioDevice(audio);
+ snprintf(status,sizeof status,"Recording %.110s",record_path);
+}
+static void record_stop(void){
+ if(!record_fp)return;
+ SDL_LockAudioDevice(audio);SDL_AtomicSet(&record_enabled,0);SDL_UnlockAudioDevice(audio);
+ record_drain();
+}
+static void record_toggle(void){if(record_fp)record_stop();else record_start();}
+static uint32_t read_u32le(const uint8_t *p){return (uint32_t)p[0]|((uint32_t)p[1]<<8)|((uint32_t)p[2]<<16)|((uint32_t)p[3]<<24);}
+static int record_self_test(void){
+ record_start();if(!record_fp)return 0;
+ SDL_PauseAudioDevice(audio,0);SDL_Delay(120);record_stop();SDL_PauseAudioDevice(audio,1);
+ FILE *fp=fopen(record_path,"rb");if(!fp)return 0;
+ uint8_t h[44];int ok=fread(h,1,sizeof h,fp)==sizeof h;
+ if(ok)ok=memcmp(h,"RIFF",4)==0&&memcmp(h+8,"WAVEfmt ",8)==0&&memcmp(h+36,"data",4)==0&&record_bytes>0u&&!record_failed&&!SDL_AtomicGet(&record_overflow);
+ if(ok){if(fseek(fp,0,SEEK_END)!=0)ok=0;else{long size=ftell(fp);ok=read_u32le(h+4)==36u+record_bytes&&read_u32le(h+40)==record_bytes&&size==(long)(44u+record_bytes);}}
+ fclose(fp);remove(record_path);return ok;
+}
+
 static float unit_value(float v){if(v!=v)return 0.0f;if(v<0.0f)return 0.0f;if(v>1.0f)return 1.0f;return v;}
 static float signed_unit(float v){if(v!=v)return 0.0f;if(v< -1.0f)return -1.0f;if(v>1.0f)return 1.0f;return v;}
 static void save_state(void){
@@ -576,6 +670,7 @@ static void action(SDL_Keycode k){
  else if(k==SDLK_s){seq_page=!seq_page;slice_page=0;fx_page=0;message(seq_page?"Step sequencer":"Performance");}
  else if(k==SDLK_c){slice_page=!slice_page;seq_page=0;fx_page=0;message(slice_page?"Slice editor":"Performance");}
  else if(k==SDLK_SPACE){playing=!playing;SDL_LockMutex(lock);brk_play_ctx(engine,playing);SDL_UnlockMutex(lock);message(playing?"Playing":"Stopped");}
+ else if(k==SDLK_m)record_toggle();
  else if(slice_page){
   if(k==SDLK_LEFT||k==SDLK_LEFTBRACKET)slice_boundary_select(-1);
   else if(k==SDLK_RIGHT||k==SDLK_RIGHTBRACKET)slice_boundary_select(1);
@@ -618,11 +713,12 @@ int main(int argc,char**argv){
  int smoke=argc>1&&!strcmp(argv[1],"--smoke");
  int scan_only=argc>1&&!strcmp(argv[1],"--scan-samples");
  int midi_smoke=argc>1&&!strcmp(argv[1],"--midi-smoke");
+ int record_smoke=argc>1&&!strcmp(argv[1],"--record-smoke");
  const char *env_samples=getenv("CHOPPAH_SAMPLES"),*env_data=getenv("CHOPPAH_DATA");
  int path_len;
  if(env_samples&&env_samples[0]){path_len=snprintf(sample_dir,sizeof sample_dir,"%s",env_samples);if(path_len<0||(size_t)path_len>=sizeof sample_dir){fputs("sample path too long\n",stderr);return 1;}}
  if(env_data&&env_data[0]){path_len=snprintf(data_dir,sizeof data_dir,"%s",env_data);if(path_len<0||(size_t)path_len>=sizeof data_dir){fputs("data path too long\n",stderr);return 1;}}
- if(argc>1&&!smoke&&!scan_only&&!midi_smoke){path_len=snprintf(sample_dir,sizeof sample_dir,"%s",argv[1]);if(path_len<0||(size_t)path_len>=sizeof sample_dir){fputs("sample path too long\n",stderr);return 1;}}
+ if(argc>1&&!smoke&&!scan_only&&!midi_smoke&&!record_smoke){path_len=snprintf(sample_dir,sizeof sample_dir,"%s",argv[1]);if(path_len<0||(size_t)path_len>=sizeof sample_dir){fputs("sample path too long\n",stderr);return 1;}}
  if(scan_only){scan();for(unsigned i=0;i<nfiles;i++)puts(files[i].name);return nfiles?0:1;}
  size_t eb=brk_engine_context_size(),ea=brk_engine_context_alignment(),fb=brk_fx_context_size(),fa=brk_fx_context_alignment();
  if(!eb||!fb||!ea||!fa||eb>SIZE_MAX-(ea-1u)||fb>SIZE_MAX-(fa-1u)){fputs("invalid engine context layout\n",stderr);return 1;}
@@ -636,6 +732,7 @@ int main(int argc,char**argv){
  if(!ren){fprintf(stderr,"renderer: %s\n",SDL_GetError());return 1;}
  SDL_AudioSpec want,have;SDL_zero(want);want.freq=44100;want.format=AUDIO_S16SYS;want.channels=2;want.samples=512;want.callback=audio_cb;
  audio=SDL_OpenAudioDevice(NULL,0,&want,&have,0);if(!audio){fprintf(stderr,"audio: %s\n",SDL_GetError());return 1;}
+ if(record_smoke){int ok=record_self_test();puts(ok?"WAV recorder smoke passed":"WAV recorder smoke failed");SDL_CloseAudioDevice(audio);if(controller)SDL_GameControllerClose(controller);SDL_DestroyRenderer(ren);SDL_DestroyWindow(win);SDL_DestroyMutex(lock);SDL_Quit();free(dub_mem);free(fx_pool_mem);free(engine_mem);free(fx_mem);return ok?0:1;}
  scan();load_state();midi_init();SDL_PauseAudioDevice(audio,0);
  while(running){
   SDL_Event e;
@@ -655,7 +752,7 @@ int main(int argc,char**argv){
      case SDL_CONTROLLER_BUTTON_RIGHTSHOULDER:upper_slices=down;break;
      case SDL_CONTROLLER_BUTTON_START:if(down)action(SDLK_SPACE);break;
      case SDL_CONTROLLER_BUTTON_GUIDE:if(down)action(SDLK_ESCAPE);break;
-     case SDL_CONTROLLER_BUTTON_BACK:if(down)action(SDLK_RETURN);break;
+     case SDL_CONTROLLER_BUTTON_BACK:if(down){if(lower_pads)record_toggle();else action(SDLK_RETURN);}break;
      case SDL_CONTROLLER_BUTTON_DPAD_LEFT:if(fx_page){if(down)fx_select(-1);}else if(seq_page){if(down)seq_select(-1);}else if(slice_page){if(down)slice_boundary_select(-1);}else slice_action((upper_slices?8:0)+0,down);break;
      case SDL_CONTROLLER_BUTTON_DPAD_UP:if(fx_page){if(down)fx_mix(0.05f);}else if(seq_page){if(down)seq_slice(1);}else if(slice_page){if(down)slice_boundary_move(1,upper_slices);}else slice_action((upper_slices?8:0)+1,down);break;
      case SDL_CONTROLLER_BUTTON_DPAD_RIGHT:if(fx_page){if(down)fx_select(1);}else if(seq_page){if(down)seq_select(1);}else if(slice_page){if(down)slice_boundary_select(1);}else slice_action((upper_slices?8:0)+2,down);break;
@@ -671,7 +768,7 @@ int main(int argc,char**argv){
     else if(e.caxis.axis==SDL_CONTROLLER_AXIS_LEFTY){int v=e.caxis.value;if(fx_page){if(v>16000&&axis_y<=16000)fx_mix(-0.05f);else if(v< -16000&&axis_y>=-16000)fx_mix(0.05f);}else if(seq_page){if(v>16000&&axis_y<=16000)seq_slice(-1);else if(v< -16000&&axis_y>=-16000)seq_slice(1);}else{if(v>16000&&axis_y<=16000)browse(1);else if(v< -16000&&axis_y>=-16000)browse(-1);}axis_y=v;}
    }
   }
-  midi_poll();draw();SDL_Delay(8);if(smoke)running=0;
+  midi_poll();record_drain();draw();SDL_Delay(8);if(smoke)running=0;
  }
- save_state();midi_shutdown();SDL_Delay(30);SDL_PauseAudioDevice(audio,1);SDL_CloseAudioDevice(audio);if(controller)SDL_GameControllerClose(controller);SDL_DestroyRenderer(ren);SDL_DestroyWindow(win);SDL_DestroyMutex(lock);SDL_Quit();free(pcm);free(dub_mem);free(fx_pool_mem);free(engine_mem);free(fx_mem);return 0;
+ record_stop();save_state();midi_shutdown();SDL_Delay(30);SDL_PauseAudioDevice(audio,1);SDL_CloseAudioDevice(audio);if(controller)SDL_GameControllerClose(controller);SDL_DestroyRenderer(ren);SDL_DestroyWindow(win);SDL_DestroyMutex(lock);SDL_Quit();free(pcm);free(dub_mem);free(fx_pool_mem);free(engine_mem);free(fx_mem);return 0;
 }
