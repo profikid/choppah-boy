@@ -97,16 +97,16 @@ jobs:
               entries.append((title, f"{slug}.png"))
           if not entries:
               raise SystemExit("screen registry is empty")
-          rows = ["| " + " | ".join(title for title, _ in entries[i:i+2]) + " |" for i in range(0, len(entries), 2)]
           gallery = []
           for i in range(0, len(entries), 2):
               group = entries[i:i+2]
-              gallery.append("| " + " | ".join(f"![CHOPPAH BOY {title} screen](docs/imgs/{slug})" for title, slug in group) + " |")
+              gallery.append("| " + " | ".join(title for title, _ in group) + " |")
               gallery.append("| " + " | ".join("---" for _ in group) + " |")
+              gallery.append("| " + " | ".join(f"![CHOPPAH BOY {title} screen](docs/imgs/{slug})" for title, slug in group) + " |")
           readme = Path("README.md")
           text = readme.read_text()
           text, count = re.subn(r"<!-- BOY_SCREEN_GALLERY_START -->.*?<!-- BOY_SCREEN_GALLERY_END -->",
-              "<!-- BOY_SCREEN_GALLERY_START -->\\n" + "\\n".join(gallery) + "\\n<!-- BOY_SCREEN_GALLERY_END -->",
+              "<!-- BOY_SCREEN_GALLERY_START -->\n" + "\n".join(gallery) + "\n<!-- BOY_SCREEN_GALLERY_END -->",
               text, flags=re.S)
           if count != 1:
               raise SystemExit("README gallery markers missing or duplicated")
@@ -123,7 +123,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add docs/imgs/*.png
+          git add docs/imgs/*.png README.md
           if git diff --cached --quiet; then
             echo "Screenshots are already up to date."
             exit 0
