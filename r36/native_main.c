@@ -9,6 +9,9 @@
 #include <stdint.h>
 #include <limits.h>
 #include <ctype.h>
+#include <errno.h>
+#include <sys/stat.h>
+#include <sys/types.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -42,9 +45,22 @@ static int16_t *pcm;
 static brk_break_t bank;
 static sample_file_t files[MAX_FILES];
 static unsigned nfiles, selected;
-static char sample_dir[PATH_CAP]="samples", status[160]="Add PCM WAV files to ./samples";
+static char sample_dir[PATH_CAP]="samples", data_dir[PATH_CAP]="data", status[160]="Add WAV files to ./samples";
 static float bpm=120.0f;
 static int running=1, playing;
+#define BOY_STATE_VERSION 1u
+typedef struct {
+ char magic[8];
+ uint32_t version;
+ float bpm;
+ char sample_name[256];
+ brk_step_t steps[BRK_STEPS_PER_BAR];
+ brk_fx_t fx;
+ brk_fxslot_t ext[2];
+ brk_fxx_t more[BRK_FX_SLOTS];
+ brk_mbc_t mbc[BRK_FX_SLOTS];
+ brk_fxslot_t pads[BRK_PAD_V];
+} boy_state_t;
 
 static void message(const char *s){snprintf(status,sizeof status,"%s",s);}
 static int suffix(const char *s,const char *x){size_t a=strlen(s),b=strlen(x);return a>=b&&!strcasecmp(s+a-b,x);}
