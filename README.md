@@ -1,8 +1,6 @@
 # CHOPPAH BOY
 
-CHOPPAH BOY is a native breakbeat instrument for Linux handhelds and desktop SDL2. It owns its UI, input, audio device, sample browser and persistence. The only shared engine implementation is [CHOPPAH SDK](https://github.com/profikid/choppah-sdk).
-
-**There is no FM-1 firmware dependency, firmware simulator, or FM-1 runtime in this repository.** BOY is a native application, not a firmware shell.
+CHOPPAH BOY is a standalone native breakbeat instrument for Linux handhelds and desktop SDL2. It owns its UI, input, audio device, sample browser and persistence. The only shared engine implementation is [CHOPPAH SDK](https://github.com/profikid/choppah-sdk).
 
 ## Build
 
@@ -27,7 +25,7 @@ Put mono/stereo 16-bit PCM WAV breaks in `r36/samples/`. The native sample reade
 - Escape: quit.
 - Controller D-pad + face buttons: trigger slices 1–8; hold R1 for slices 9–16.
 
-This is the native-runtime migration baseline. The SDK-backed playback path and native application shell are in place; the full feature set (FX UI, sequencer, editor, MIDI, saves, and the remaining source instrument workflows) is being ported incrementally. No legacy firmware code is kept as a fallback.
+This is the native-runtime migration baseline. The SDK-backed playback path and native application shell are in place; FX UI, sequencer, editor, MIDI, saves and the remaining instrument workflows are being ported incrementally. No legacy runtime is kept as a fallback.
 
 ## Licensing
 
