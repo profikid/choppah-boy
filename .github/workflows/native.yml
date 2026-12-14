@@ -30,6 +30,12 @@ jobs:
           grep -Fx "root.wav" build/sample-list.txt
           grep -Fx "Breaks/test-break.wav" build/sample-list.txt
           grep -Fx "Breaks/Collection/deep-break.wav" build/sample-list.txt
+      - name: Verify MIDI parser and transport
+        working-directory: r36
+        env:
+          SDL_VIDEODRIVER: dummy
+          SDL_AUDIODRIVER: dummy
+        run: ./build/choppah.host --midi-smoke
       - name: Run headless startup smoke
         working-directory: r36
         env:
