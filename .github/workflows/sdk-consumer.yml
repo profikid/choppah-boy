@@ -35,6 +35,14 @@ jobs:
         with:
           submodules: recursive
 
+      # Reuse the pinned PortMaster SDL2 headers and AArch64 link library
+      # already used by decks4all; this keeps the Boy target ABI reproducible.
+      - uses: actions/checkout@v4
+        with:
+          repository: kimschultzdev/decks4all
+          ref: ff44acd28adba98ea34e534ffcd65797ff9620d9
+          path: decks4all
+
       - name: Install desktop and cross-compile tools
         run: |
           # The hosted image may include a Microsoft feed that returns 403;
@@ -77,3 +85,6 @@ jobs:
         run: make -C r36 sdk-aarch64-check ENGINE_BACKEND=sdk
       - name: Compile full Boy application for AArch64 (no SDL2 link)
         run: make -C r36 sdk-aarch64-app-check ENGINE_BACKEND=sdk
+
+      - name: Link full Boy SDK application against PortMaster SDL2
+        run: make -C r36 sdk-aarch64-link-check ENGINE_BACKEND=sdk CROSS="$GITHUB_WORKSPACE/decks4all/cross"
