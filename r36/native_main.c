@@ -153,6 +153,27 @@ static void draw(void){
   draw_text(20*scale,h-34*scale,"LEFT RIGHT SLOT  E TYPE  T BYPASS  COMMA PERIOD MIX  W S WET  A BYPASS B TYPE",scale,236,207,164);
   SDL_RenderPresent(ren);return;
  }
+ if(seq_page){
+  fill_rect(0,0,w,76*scale,42,34,30);fill_rect(20*scale,18*scale,9*scale,30*scale,230,164,70);
+  draw_text(40*scale,18*scale,"STEP SEQUENCER",3*scale,244,222,190);
+  snprintf(line,sizeof line,"BPM %.1f",bpm);draw_text(w-120*scale,20*scale,line,2*scale,230,164,70);
+  draw_text(24*scale,100*scale,"ONE LANE  16 STEPS",2*scale,191,151,108);
+  brk_step_t steps[BRK_STEPS_PER_BAR];SDL_LockMutex(lock);for(unsigned i=0;i<BRK_STEPS_PER_BAR;i++)brk_step_get_ctx(engine,i,&steps[i]);SDL_UnlockMutex(lock);
+  int left=20*scale,gap=2*scale,cw=(w-40*scale-15*gap)/16,top=150*scale,ch=110*scale;
+  for(unsigned i=0;i<BRK_STEPS_PER_BAR;i++){
+   int x=left+(int)i*(cw+gap),active=(int)i==state.bar16;brk_step_t *st=&steps[i];
+   fill_rect(x,top,cw,ch,active?190:(st->on?75:38),active?112:(st->on?70:35),active?54:(st->on?60:34));
+   snprintf(line,sizeof line,"%02u",i+1);draw_text(x+3*scale,top+7*scale,line,scale,active?255:190,active?225:180,active?170:150);
+   if(st->slice<0)snprintf(line,sizeof line,"LOOP");else snprintf(line,sizeof line,"S%02d",(unsigned)st->slice+1u);
+   draw_text(x+3*scale,top+30*scale,line,scale,st->on?245:125,st->on?215:125,st->on?170:125);
+   snprintf(line,sizeof line,"R%u",st->ratchet);draw_text(x+3*scale,top+53*scale,line,scale,st->on?210:115,st->on?180:115,st->on?145:115);
+   snprintf(line,sizeof line,"P%u",st->prob);draw_text(x+3*scale,top+76*scale,line,scale,st->on?210:115,st->on?180:115,st->on?145:115);
+   if(i==seq_selected)fill_rect(x,top+ch-5*scale,cw,5*scale,230,164,70);
+  }
+  fill_rect(0,h-48*scale,w,48*scale,42,34,30);
+  draw_text(20*scale,h-36*scale,"ARROWS STEP  UP DOWN SLICE  ENTER ON  R RATCHET  P PROB  Z X PITCH",scale,236,207,164);
+  SDL_RenderPresent(ren);return;
+ }
  fill_rect(0,0,w,76*scale,42,34,30);
  fill_rect(20*scale,18*scale,9*scale,30*scale,230,164,70);
  draw_text(40*scale,18*scale,"CHOPPAH BOY",3*scale,244,222,190);
