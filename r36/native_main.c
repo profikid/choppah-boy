@@ -17,6 +17,7 @@
 #include <string.h>
 #include <strings.h>
 #include <unistd.h>
+#include <fcntl.h>
 #include <dirent.h>
 
 #define BLOCK 256u
@@ -53,6 +54,11 @@ static char loaded_sample[256];
 static char sample_dir[PATH_CAP]="samples", data_dir[PATH_CAP]="data", status[160]="Add WAV files to ./samples";
 static float bpm=120.0f;
 static int running=1, playing;
+static int midi_fd=-1;
+static uint8_t midi_status,midi_data[2],midi_needed,midi_have;
+static uint16_t midi_held;
+static uint64_t midi_last_clock,midi_clock_sum,midi_clock_frequency;
+static unsigned midi_clock_intervals;
 #define BOY_STATE_VERSION 2u
 typedef struct {
  char magic[8];
