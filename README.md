@@ -13,7 +13,7 @@ make host
 
 Requires a C99 compiler and SDL2 development libraries. For a PortMaster AArch64 build, install Zig and the PortMaster SDL2 cross-toolchain, then run `make aarch64 CROSS=/path/to/cross` and `make port`.
 
-Put mono/stereo 16-bit PCM WAV breaks in `r36/samples/`. The native sample reader currently supports PCM WAV; additional codecs and pack import are planned.
+Put WAV breaks in `r36/samples/`. SDL2 decodes supported WAV formats and BOY converts them to mono 44.1 kHz engine PCM; additional codecs and pack import are planned.
 
 ## Controls
 
@@ -23,7 +23,7 @@ Put mono/stereo 16-bit PCM WAV breaks in `r36/samples/`. The native sample reade
 - 1–8: trigger slices; release the key to stop the held slice.
 - - / =: tempo down/up.
 - Escape: quit.
-- Controller D-pad + face buttons: trigger slices 1–8; hold R1 for slices 9–16.
+- Controller D-pad + face buttons: trigger slices 1–8; hold R1 for slices 9–16. Left stick browses samples; Back loads, Start plays/stops and Guide quits.
 
 This is the native-runtime migration baseline. The SDK-backed playback path and native application shell are in place; FX UI, sequencer, editor, MIDI, saves and the remaining instrument workflows are being ported incrementally. No legacy runtime is kept as a fallback.
 
