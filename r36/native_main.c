@@ -81,13 +81,26 @@ static int compare_files(const void *a,const void *b)
  const sample_file_t *x=(const sample_file_t*)a,*y=(const sample_file_t*)b;
  return strcasecmp(x->name,y->name);
 }
+static void scan_directory(const char *directory,const char *prefix,unsigned depth){
+ DIR *d=opendir(directory);struct dirent *entry;if(!d)return;
+ while((entry=readdir(d))&&nfiles<MAX_FILES){
+  if(entry->d_name[0]=='.')continue;
+  char full[PATH_CAP],relative[256];
+  int pn=snprintf(full,sizeof full,"%s/%s",directory,entry->d_name);
+  int rn=prefix[0]?snprintf(relative,sizeof relative,"%s/%s",prefix,entry->d_name):snprintf(relative,sizeof relative,"%s",entry->d_name);
+  if(pn<=0||(size_t)pn>=sizeof full||rn<=0||(size_t)rn>=sizeof relative)continue;
+  struct stat info;if(lstat(full,&info)<0)continue;
+  if(S_ISDIR(info.st_mode)){if(depth<2u)scan_directory(full,relative,depth+1u);continue;}
+  if(!S_ISREG(info.st_mode)||!suffix(entry->d_name,".wav"))continue;
+  snprintf(files[nfiles].name,sizeof files[nfiles].name,"%s",relative);
+  snprintf(files[nfiles].path,sizeof files[nfiles].path,"%s",full);
+  nfiles++;
+ }
+ closedir(d);
+}
 static void scan(void){
- DIR *d=opendir(sample_dir);struct dirent *e;nfiles=0;
- if(!d){message("Create ./samples and add WAV files");return;}
- while((e=readdir(d))&&nfiles<MAX_FILES){if(e->d_name[0]=='.'||!suffix(e->d_name,".wav"))continue;
-  snprintf(files[nfiles].name,sizeof files[nfiles].name,"%s",e->d_name);
-  snprintf(files[nfiles].path,sizeof files[nfiles].path,"%s/%s",sample_dir,e->d_name);nfiles++;}
- closedir(d);qsort(files,nfiles,sizeof files[0],compare_files);selected=0;
+ nfiles=0;scan_directory(sample_dir,"",0u);
+ qsort(files,nfiles,sizeof files[0],compare_files);selected=0;
  message(nfiles?"Choose a WAV and press A / Enter":"No WAV files found in ./samples");
 }
 /* SDL decodes supported WAV encodings; convert once to the engine's mono 44.1 kHz PCM format. */
@@ -118,7 +131,11 @@ static int load_wav(const char *path){
  float bars_f=((float)frames*bpm)/(44100.0f*240.0f);
  uint32_t bars=(uint32_t)(bars_f+0.5f);if(bars<1u)bars=1u;if(bars>4u)bars=4u;bank.bars=bars;
  bank.nslices=16u;for(uint32_t i=0;i<=16u;i++)bank.slice[i]=(uint32_t)(((uint64_t)frames*i)/16u);
- const char*n=strrchr(path,'/');n=n?n+1:path;snprintf(bank.name,sizeof bank.name,"%.12s",n);snprintf(loaded_sample,sizeof loaded_sample,"%s",n);
+ const char*n=strrchr(path,'/');n=n?n+1:path;snprintf(bank.name,sizeof bank.name,"%.12s",n);
+ const char *relative=path;size_t root_len=strlen(sample_dir);
+ if(strncmp(path,sample_dir,root_len)==0&&path[root_len]=='/')relative=path+root_len+1u;
+ while(*relative=='/')relative++;
+ snprintf(loaded_sample,sizeof loaded_sample,"%s",relative);
  SDL_LockMutex(lock);brk_set_break_ctx(engine,&bank);brk_tempo_ctx(engine,bpm);SDL_UnlockMutex(lock);
  free(old_pcm);
  snprintf(status,sizeof status,"Loaded %.120s",n);return 0;
