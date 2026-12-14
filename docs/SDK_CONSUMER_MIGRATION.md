@@ -18,7 +18,7 @@ Status: **in progress.** The production BOY executable still embeds the FM-1 fir
 - `r36/Makefile` still builds from the firmware app and its generated headers. It has both a local DSP backend and an SDK backend.
 - The SDK backend currently uses the legacy default-instance API through the copied FM-1 app; it is not an independent native SDK application.
 - The SDK exposes caller-owned playback contexts (`brk_engine_context_*`, `brk_*_ctx`) and FX contexts (`brk_fx_context_*`, `brk_fx_*_ctx`). The SDK's legacy facade implementations are `brk_api.c` and `brk_fx_api.c`.
-- The native context-only smoke target in PR #5 links SDK engine sources without either compatibility facade and without `app/`, `base/` or `plat_host.c`.
+- The native context-only smoke target in PR #5 links SDK engine sources without either compatibility facade or either default singleton state graph (via `CHOPPAH_NO_LEGACY_DEFAULT_CONTEXT`), and without `app/`, `base/` or `plat_host.c`. CI checks the resulting binary for `default_context` and `fx_engine` symbols.
 
 ## Migration sequence
 
