@@ -74,8 +74,9 @@ build/choppah.aarch64: $(SRC) $(O2SRC) $(GEN)/r36_font.h $(BACKEND_STAMP)
 sdk-aarch64-check:
 	@test "$(ENGINE_BACKEND)" = "sdk" || { echo "Use ENGINE_BACKEND=sdk"; exit 2; }
 	@command -v $(firstword $(ZIG)) >/dev/null 2>&1 || { echo "Install Zig or the ziglang Python package"; exit 2; }
+	@mkdir -p $(O2ARM)
 	@for f in $(O2SRC); do \
-	  $(ZIG) cc -target aarch64-linux-gnu -mcpu=cortex_a35 -O2 -std=c99 $(FWFLAGS) $(INC) -fsyntax-only $$f || exit 1; \
+\t  $(ZIG) cc -target aarch64-linux-gnu -mcpu=cortex_a35 -O2 -std=c99 $(FWFLAGS) $(INC) -c $$f -o $(O2ARM)/$$(basename $$f .c).o || exit 1; \
 	done
 port: build/choppah.aarch64
 	rm -rf build/port && mkdir -p build/port/choppah dist
