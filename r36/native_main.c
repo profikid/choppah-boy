@@ -276,6 +276,39 @@ int main(int argc,char**argv){
  SDL_AudioSpec want,have;SDL_zero(want);want.freq=44100;want.format=AUDIO_S16SYS;want.channels=2;want.samples=512;want.callback=audio_cb;
  audio=SDL_OpenAudioDevice(NULL,0,&want,&have,0);if(!audio){fprintf(stderr,"audio: %s\n",SDL_GetError());return 1;}
  scan();SDL_PauseAudioDevice(audio,0);
- while(running){SDL_Event e;while(SDL_PollEvent(&e)){if(e.type==SDL_QUIT)running=0;else if(e.type==SDL_KEYDOWN&&!e.key.repeat)action(e.key.keysym.sym);else if(e.type==SDL_KEYUP&&e.key.keysym.sym>=SDLK_1&&e.key.keysym.sym<=SDLK_8)slice_action((int)(e.key.keysym.sym-SDLK_1),0);else if(e.type==SDL_CONTROLLERBUTTONDOWN||e.type==SDL_CONTROLLERBUTTONUP){int down=e.type==SDL_CONTROLLERBUTTONDOWN;switch(e.cbutton.button){case SDL_CONTROLLER_BUTTON_RIGHTSHOULDER:upper_slices=down;break;case SDL_CONTROLLER_BUTTON_START:if(down)action(SDLK_SPACE);break;case SDL_CONTROLLER_BUTTON_GUIDE:if(down)action(SDLK_ESCAPE);break;case SDL_CONTROLLER_BUTTON_BACK:if(down)action(SDLK_RETURN);break;case SDL_CONTROLLER_BUTTON_B:slice_action((upper_slices?8:0)+7,down);break;case SDL_CONTROLLER_BUTTON_DPAD_LEFT:slice_action((upper_slices?8:0)+0,down);break;case SDL_CONTROLLER_BUTTON_DPAD_UP:slice_action((upper_slices?8:0)+1,down);break;case SDL_CONTROLLER_BUTTON_DPAD_RIGHT:slice_action((upper_slices?8:0)+2,down);break;case SDL_CONTROLLER_BUTTON_DPAD_DOWN:slice_action((upper_slices?8:0)+3,down);break;case SDL_CONTROLLER_BUTTON_Y:slice_action((upper_slices?8:0)+4,down);break;case SDL_CONTROLLER_BUTTON_X:slice_action((upper_slices?8:0)+5,down);break;case SDL_CONTROLLER_BUTTON_A:slice_action((upper_slices?8:0)+6,down);break;}}else if(e.type==SDL_CONTROLLERAXISMOTION){if(e.caxis.axis==SDL_CONTROLLER_AXIS_LEFTX){int v=e.caxis.value;if(v>16000&&axis_x<=16000)browse(1);else if(v< -16000&&axis_x>=-16000)browse(-1);axis_x=v;}else if(e.caxis.axis==SDL_CONTROLLER_AXIS_LEFTY){int v=e.caxis.value;if(v>16000&&axis_y<=16000)browse(1);else if(v< -16000&&axis_y>=-16000)browse(-1);axis_y=v;}}}draw();SDL_Delay(8);if(smoke)running=0;}
+ while(running){
+  SDL_Event e;
+  while(SDL_PollEvent(&e)){
+   if(e.type==SDL_QUIT)running=0;
+   else if(e.type==SDL_KEYDOWN&&!e.key.repeat)action(e.key.keysym.sym);
+   else if(e.type==SDL_KEYUP){
+    if(e.key.keysym.sym>=SDLK_1&&e.key.keysym.sym<=SDLK_8)slice_action((int)(e.key.keysym.sym-SDLK_1),0);
+    else if(pad_for_key(e.key.keysym.sym)>=0)fx_pad_action((unsigned)pad_for_key(e.key.keysym.sym),0);
+   }
+   else if(e.type==SDL_CONTROLLERBUTTONDOWN||e.type==SDL_CONTROLLERBUTTONUP){
+    int down=e.type==SDL_CONTROLLERBUTTONDOWN;uint8_t button=e.cbutton.button;
+    switch(button){
+     case SDL_CONTROLLER_BUTTON_LEFTSHOULDER:lower_pads=down;break;
+     case SDL_CONTROLLER_BUTTON_RIGHTSHOULDER:upper_slices=down;break;
+     case SDL_CONTROLLER_BUTTON_START:if(down)action(SDLK_SPACE);break;
+     case SDL_CONTROLLER_BUTTON_GUIDE:if(down)action(SDLK_ESCAPE);break;
+     case SDL_CONTROLLER_BUTTON_BACK:if(down)action(SDLK_RETURN);break;
+     case SDL_CONTROLLER_BUTTON_DPAD_LEFT:if(fx_page){if(down)fx_select(-1);}else slice_action((upper_slices?8:0)+0,down);break;
+     case SDL_CONTROLLER_BUTTON_DPAD_UP:if(fx_page){if(down)fx_mix(0.05f);}else slice_action((upper_slices?8:0)+1,down);break;
+     case SDL_CONTROLLER_BUTTON_DPAD_RIGHT:if(fx_page){if(down)fx_select(1);}else slice_action((upper_slices?8:0)+2,down);break;
+     case SDL_CONTROLLER_BUTTON_DPAD_DOWN:if(fx_page){if(down)fx_mix(-0.05f);}else slice_action((upper_slices?8:0)+3,down);break;
+     case SDL_CONTROLLER_BUTTON_Y:if(pad_held[3]||lower_pads)fx_pad_action(3u,down);else if(fx_page){if(down)fx_wet(0.05f);}else slice_action((upper_slices?8:0)+4,down);break;
+     case SDL_CONTROLLER_BUTTON_X:if(pad_held[2]||lower_pads)fx_pad_action(2u,down);else if(fx_page){if(down)fx_wet(-0.05f);}else slice_action((upper_slices?8:0)+5,down);break;
+     case SDL_CONTROLLER_BUTTON_A:if(pad_held[0]||lower_pads)fx_pad_action(0u,down);else if(fx_page){if(down)fx_toggle();}else slice_action((upper_slices?8:0)+6,down);break;
+     case SDL_CONTROLLER_BUTTON_B:if(pad_held[1]||lower_pads)fx_pad_action(1u,down);else if(fx_page){if(down)fx_cycle_type();}else slice_action((upper_slices?8:0)+7,down);break;
+    }
+   }
+   else if(e.type==SDL_CONTROLLERAXISMOTION){
+    if(e.caxis.axis==SDL_CONTROLLER_AXIS_LEFTX){int v=e.caxis.value;if(fx_page){if(v>16000&&axis_x<=16000)fx_select(1);else if(v< -16000&&axis_x>=-16000)fx_select(-1);}else{if(v>16000&&axis_x<=16000)browse(1);else if(v< -16000&&axis_x>=-16000)browse(-1);}axis_x=v;}
+    else if(e.caxis.axis==SDL_CONTROLLER_AXIS_LEFTY){int v=e.caxis.value;if(fx_page){if(v>16000&&axis_y<=16000)fx_mix(-0.05f);else if(v< -16000&&axis_y>=-16000)fx_mix(0.05f);}else{if(v>16000&&axis_y<=16000)browse(1);else if(v< -16000&&axis_y>=-16000)browse(-1);}axis_y=v;}
+   }
+  }
+  draw();SDL_Delay(8);if(smoke)running=0;
+ }
  SDL_Delay(30);SDL_PauseAudioDevice(audio,1);SDL_CloseAudioDevice(audio);if(controller)SDL_GameControllerClose(controller);SDL_DestroyRenderer(ren);SDL_DestroyWindow(win);SDL_DestroyMutex(lock);SDL_Quit();free(pcm);free(dub_mem);free(fx_pool_mem);free(engine_mem);free(fx_mem);return 0;
 }
