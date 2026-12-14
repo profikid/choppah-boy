@@ -149,7 +149,7 @@ static void draw(void){
    if(i==fx_selected){fill_rect(x+10*scale,y+ch-16*scale,cw-20*scale,5*scale,60,50,44);float level=meter.out;if(level<0)level=0;if(level>1)level=1;fill_rect(x+10*scale,y+ch-16*scale,(int)((cw-20*scale)*level),5*scale,230,164,70);}
   }
   fill_rect(0,h-48*scale,w,48*scale,42,34,30);
-  draw_text(20*scale,h-34*scale,"LEFT RIGHT SLOT  E TYPE  T BYPASS  COMMA PERIOD MIX  W S WET",scale,236,207,164);
+  draw_text(20*scale,h-34*scale,"LEFT RIGHT SLOT  E TYPE  T BYPASS  COMMA PERIOD MIX  W S WET  A BYPASS B TYPE",scale,236,207,164);
   SDL_RenderPresent(ren);return;
  }
  fill_rect(0,0,w,76*scale,42,34,30);
@@ -184,7 +184,7 @@ static void draw(void){
  }
  fill_rect(0,h-48*scale,w,48*scale,42,34,30);
  draw_text(20*scale,h-38*scale,status,scale,236,207,164);
- draw_text(w/2,h-18*scale,"START PLAY  BACK LOAD  R1 BANK  GUIDE QUIT",scale,165,148,125);
+ draw_text(20*scale,h-18*scale,"L1 PADS  R1 UPPER BANK  START PLAY  BACK LOAD  GUIDE QUIT",scale,165,148,125);
  SDL_RenderPresent(ren);
 }
 static brk_fxslot_t *fx_slot(unsigned slot){return slot<BRK_FX_SAVED?&fx_settings.slot[slot]:&fx_ext[slot-BRK_FX_SAVED];}
@@ -243,6 +243,7 @@ static int pad_for_key(SDL_Keycode k){switch(k){case SDLK_q:return 0;case SDLK_w
 static void action(SDL_Keycode k){
  if(k==SDLK_ESCAPE)running=0;
  else if(k==SDLK_f){fx_page=!fx_page;message(fx_page?"FX chain":"Performance");}
+ else if(k==SDLK_SPACE){playing=!playing;SDL_LockMutex(lock);brk_play_ctx(engine,playing);SDL_UnlockMutex(lock);message(playing?"Playing":"Stopped");}
  else if(fx_page){
   if(k==SDLK_LEFT||k==SDLK_DOWN||k==SDLK_LEFTBRACKET)fx_select(-1);
   else if(k==SDLK_RIGHT||k==SDLK_UP||k==SDLK_RIGHTBRACKET)fx_select(1);
@@ -254,7 +255,6 @@ static void action(SDL_Keycode k){
   else if(k==SDLK_s)fx_wet(-0.05f);
   else if(k==SDLK_w)fx_wet(0.05f);
  }
- else if(k==SDLK_SPACE){playing=!playing;SDL_LockMutex(lock);brk_play_ctx(engine,playing);SDL_UnlockMutex(lock);message(playing?"Playing":"Stopped");}
  else if(pad_for_key(k)>=0)fx_pad_action((unsigned)pad_for_key(k),1);
  else if(k==SDLK_LEFT||k==SDLK_UP){browse(-1);}
  else if(k==SDLK_RIGHT||k==SDLK_DOWN){browse(1);}
@@ -289,6 +289,7 @@ int main(int argc,char**argv){
     int down=e.type==SDL_CONTROLLERBUTTONDOWN;uint8_t button=e.cbutton.button;
     switch(button){
      case SDL_CONTROLLER_BUTTON_LEFTSHOULDER:lower_pads=down;break;
+     case SDL_CONTROLLER_BUTTON_LEFTSTICK:if(down){fx_page=!fx_page;message(fx_page?"FX chain":"Performance");}break;
      case SDL_CONTROLLER_BUTTON_RIGHTSHOULDER:upper_slices=down;break;
      case SDL_CONTROLLER_BUTTON_START:if(down)action(SDLK_SPACE);break;
      case SDL_CONTROLLER_BUTTON_GUIDE:if(down)action(SDLK_ESCAPE);break;
