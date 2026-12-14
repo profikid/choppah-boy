@@ -58,6 +58,12 @@ jobs:
           echo "SDL2_ARM64_ROOT=$RUNNER_TEMP/sdl2-arm64" >> "$GITHUB_ENV"
           python3 -m pip install --user --break-system-packages pillow ziglang
 
+      - name: Run regression suite at the pinned SDK revision
+        run: |
+          cmake -S sdk -B build/sdk-regression -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/sdk-regression --parallel 2
+          ctest --test-dir build/sdk-regression --output-on-failure
+
       - name: Generate firmware headers for the handheld app
         run: python3 base/tools/build.py app --host
 
