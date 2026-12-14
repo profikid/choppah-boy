@@ -62,6 +62,16 @@ fail:
     return 0;
 }
 
+/* Called only after the FM thread and SDL audio device have stopped. */
+static void ch_sdk_contexts_destroy(void)
+{
+    free(ch_sdk_play_raw);
+    free(ch_sdk_fx_raw);
+    ch_sdk_play_raw = ch_sdk_fx_raw = 0;
+    ch_sdk_play = 0;
+    ch_sdk_fx = 0;
+}
+
 /* Playback engine: all mutable engine state is scoped to ch_sdk_play. */
 #define brk_set_break(...) brk_set_break_ctx(ch_sdk_play, __VA_ARGS__)
 #define brk_mute(...) brk_mute_ctx(ch_sdk_play, __VA_ARGS__)
