@@ -73,7 +73,7 @@ jobs:
           ctest --test-dir build/sdk-regression --output-on-failure
 
       - name: Compare local and SDK audio renders
-        run: tests/engine/compare_backends.sh build/sdk-regression
+        run: sh tests/engine/compare_backends.sh build/sdk-regression
 
       - name: Generate firmware headers for the handheld app
         run: python3 base/tools/build.py app --host
