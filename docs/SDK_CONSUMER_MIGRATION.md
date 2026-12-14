@@ -25,7 +25,7 @@ The repository now carries the SDK as a pinned submodule at `sdk`. The R36 Makef
 - `ENGINE_BACKEND=local` (default): compiles the preserved Boy `app/dsp` implementation.
 - `ENGINE_BACKEND=sdk`: compiles the pinned SDK sources and gives the SDK's namespaced public headers include precedence.
 
-The SDK backend is opt-in. `make host ENGINE_BACKEND=sdk` proves the complete desktop application links against the SDK's legacy compatibility surface. `make sdk-aarch64-check ENGINE_BACKEND=sdk` compiles the five SDK engine translation units to AArch64 object files. `make sdk-aarch64-app-check ENGINE_BACKEND=sdk` additionally compiles Boy's complete unity application translation unit (including app/UI call sites and the context adapter) to an AArch64 object using the desktop SDL2 headers. It does **not** link the application or SDL2 for the PortMaster sysroot. The two desktop builds compile and link the complete application against each backend. These checks are compile evidence only, not audio parity or device acceptance.
+The SDK backend is opt-in. `make host ENGINE_BACKEND=sdk` proves the complete desktop application links against the SDK's legacy compatibility surface. `make sdk-aarch64-check ENGINE_BACKEND=sdk` compiles the five SDK engine translation units to AArch64 object files. `make sdk-aarch64-app-check ENGINE_BACKEND=sdk` additionally compiles Boy's complete unity application translation unit (including app/UI call sites and the context adapter) to an AArch64 object using extracted ARM64 SDL2 development headers. It does **not** link the application or SDL2 against the intended PortMaster sysroot. The two desktop builds compile and link the complete application against each backend. These checks are compile evidence only, not audio parity or device acceptance.
 
 ## Context API and adapter status
 
@@ -35,7 +35,7 @@ Boy's app is built as a single unity translation unit: `r36/main.c` includes the
 
 If `app_init` runs again (including a simulated reboot), the existing playback and FX contexts are reset before Boy rebinds its external work buffers. The buffers remain Boy-owned and are not allocated or freed in the audio callback. Context memory is currently process-lifetime memory; normal Boy shutdown stops the FM thread and closes the audio device before process exit.
 
-The adapter is now implemented and the SDK consumer desktop and AArch64 engine-object checks pass. This does not yet prove full PortMaster AArch64 application linking, audio parity against the local backend, or physical handheld acceptance. The local backend remains the default until those gates pass.
+The adapter is now implemented. The SDK consumer workflow passes the desktop local build, desktop SDK build, AArch64 SDK engine-object compile, and full Boy unity-app AArch64 compile using extracted ARM64 SDL2 headers. This still does not prove full PortMaster AArch64 application linking, audio parity against the local backend, or physical handheld acceptance. The local backend remains the default until those gates pass.
 
 ## Next migration work
 
@@ -55,11 +55,11 @@ Do not delete, overwrite or silently redirect Boy's current DSP source set.
 - [ ] SDK backend host build passes.
 - [ ] All five SDK engine translation units pass the AArch64 compile check.
 - [x] Boy-owned adapter uses paired caller-owned playback/FX contexts; stateful app/UI calls are routed through the context API in the SDK build.
+- [x] Full Boy unity application translation unit compiles for AArch64 against extracted ARM64 SDL2 headers (compile-only; not a PortMaster link).
 - [ ] Full Boy application links for AArch64 against the intended PortMaster SDL2 bundle.
 - [x] Stateful app/UI API mapping is implemented in the adapter; stateless defaults/math/split helpers remain direct utilities.
 - [ ] No duplicate or conflicting engine symbols are linked.
 - [ ] Audio render regression checks cover playback, slice changes, FX, split and sample-bank lifetime.
-- [ ] Full PortMaster AArch64 link passes with the intended SDL2 bundle.
 - [ ] Device test on the intended handheld/CFW confirms audio output and controller responsiveness.
 - [ ] SDK pin and provenance are visible in Boy release metadata.
 
