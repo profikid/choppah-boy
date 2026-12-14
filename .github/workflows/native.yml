@@ -36,6 +36,12 @@ jobs:
           SDL_VIDEODRIVER: dummy
           SDL_AUDIODRIVER: dummy
         run: ./build/choppah.host --midi-smoke
+      - name: Verify native WAV output recorder
+        working-directory: r36
+        env:
+          SDL_VIDEODRIVER: dummy
+          SDL_AUDIODRIVER: dummy
+        run: CHOPPAH_DATA="$PWD/build/record-fixture" ./build/choppah.host --record-smoke
       - name: Run headless startup smoke
         working-directory: r36
         env:
