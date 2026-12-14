@@ -360,6 +360,66 @@ static int state_file_path(char *path,size_t cap){
  if(mkdir(data_dir,0755)<0&&errno!=EEXIST)return -1;
  int n=snprintf(path,cap,"%s/state.bin",data_dir);return n>0&&(size_t)n<cap?0:-1;
 }
+static void put_u16le(uint8_t *p,uint16_t v){p[0]=(uint8_t)v;p[1]=(uint8_t)(v>>8);}
+static void put_u32le(uint8_t *p,uint32_t v){p[0]=(uint8_t)v;p[1]=(uint8_t)(v>>8);p[2]=(uint8_t)(v>>16);p[3]=(uint8_t)(v>>24);}
+static int record_header(FILE *fp,uint32_t bytes){
+ uint8_t h[44]={0};memcpy(h,"RIFF",4);put_u32le(h+4,36u+bytes);memcpy(h+8,"WAVEfmt ",8);
+ put_u32le(h+16,16u);put_u16le(h+20,1u);put_u16le(h+22,2u);put_u32le(h+24,44100u);
+ put_u32le(h+28,176400u);put_u16le(h+32,4u);put_u16le(h+34,16u);memcpy(h+36,"data",4);put_u32le(h+40,bytes);
+ return fseek(fp,0,SEEK_SET)==0&&fwrite(h,1,sizeof h,fp)==sizeof h?0:-1;
+}
+static void record_finish(void){
+ if(!record_fp)return;
+ FILE *fp=record_fp;record_fp=NULL;
+ int ok=!record_failed&&!SDL_AtomicGet(&record_overflow)&&record_header(fp,record_bytes)==0&&fflush(fp)==0;
+ if(fclose(fp)!=0)ok=0;
+ if(ok)snprintf(status,sizeof status,"Saved %.110s",record_path);
+ else snprintf(status,sizeof status,"Recording incomplete: %.100s",record_path);
+}
+static void record_drain(void){
+ if(!record_fp)return;
+ uint32_t r=(uint32_t)SDL_AtomicGet(&record_read);
+ for(;;){
+  uint32_t w=(uint32_t)SDL_AtomicGet(&record_write);if(r==w)break;
+  uint32_t count=w>r?w-r:REC_RING_FRAMES-r;
+  uint32_t max_frames=(UINT32_MAX-36u-record_bytes)/4u;
+  if(!max_frames){record_failed=1;SDL_AtomicSet(&record_enabled,0);break;}
+  if(count>max_frames){count=max_frames;record_failed=1;SDL_AtomicSet(&record_enabled,0);}
+  size_t wrote=fwrite(&record_ring[r*2u],4u,count,record_fp);
+  record_bytes+=(uint32_t)wrote*4u;r=(r+(uint32_t)wrote)&REC_RING_MASK;SDL_AtomicSet(&record_read,(int)r);
+  if(wrote!=count){record_failed=1;SDL_AtomicSet(&record_enabled,0);break;}
+ }
+ if(!SDL_AtomicGet(&record_enabled))record_finish();
+}
+static void record_start(void){
+ char state_path[PATH_CAP],stamp[32];time_t now=time(NULL);struct tm local;
+ if(state_file_path(state_path,sizeof state_path)<0||!localtime_r(&now,&local)||!strftime(stamp,sizeof stamp,"%Y%m%d-%H%M%S",&local)){message("Cannot create recording path");return;}
+ int fd=-1;
+ for(unsigned i=0;i<1000u;i++){
+  int n=snprintf(record_path,sizeof record_path,"%s/recording-%s-%03u.wav",data_dir,stamp,i);
+  if(n<=0||(size_t)n>=sizeof record_path)break;
+  fd=open(record_path,O_CREAT|O_EXCL|O_WRONLY,0644);
+  if(fd>=0)break;
+  if(errno!=EEXIST)break;
+ }
+ if(fd<0){message("Cannot create recording file");return;}
+ record_fp=fdopen(fd,"wb");
+ if(!record_fp){close(fd);unlink(record_path);message("Cannot open recording stream");return;}
+ record_bytes=0;record_failed=0;
+ SDL_AtomicSet(&record_overflow,0);
+ if(record_header(record_fp,0u)<0||fflush(record_fp)!=0){fclose(record_fp);record_fp=NULL;unlink(record_path);message("Cannot initialize WAV recording");return;}
+ SDL_LockAudioDevice(audio);
+ SDL_AtomicSet(&record_read,0);SDL_AtomicSet(&record_write,0);SDL_AtomicSet(&record_enabled,1);
+ SDL_UnlockAudioDevice(audio);
+ snprintf(status,sizeof status,"Recording %.110s",record_path);
+}
+static void record_stop(void){
+ if(!record_fp)return;
+ SDL_LockAudioDevice(audio);SDL_AtomicSet(&record_enabled,0);SDL_UnlockAudioDevice(audio);
+ record_drain();
+}
+static void record_toggle(void){if(record_fp)record_stop();else record_start();}
+
 static float unit_value(float v){if(v!=v)return 0.0f;if(v<0.0f)return 0.0f;if(v>1.0f)return 1.0f;return v;}
 static float signed_unit(float v){if(v!=v)return 0.0f;if(v< -1.0f)return -1.0f;if(v>1.0f)return 1.0f;return v;}
 static void save_state(void){
