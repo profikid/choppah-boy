@@ -127,13 +127,31 @@ static void fill_rect(int x,int y,int w,int h,Uint8 r,Uint8 g,Uint8 b){
  SDL_SetRenderDrawColor(ren,r,g,b,255);SDL_Rect q={x,y,w,h};SDL_RenderFillRect(ren,&q);
 }
 static void draw(void){
- int w,h;char title[320],line[64];brk_status_t state;
- SDL_LockMutex(lock);brk_status_ctx(engine,&state);SDL_UnlockMutex(lock);
+ int w,h;char title[320],line[64];brk_status_t state;brk_fx_meter_t meter;
+ SDL_LockMutex(lock);brk_status_ctx(engine,&state);brk_fx_meter_ctx(fx,fx_selected,&meter);SDL_UnlockMutex(lock);
  if(nfiles)snprintf(title,sizeof title,"CHOPPAH BOY | %s | %.1f BPM | %s",files[selected].name,bpm,status);
  else snprintf(title,sizeof title,"CHOPPAH BOY | %.1f BPM | %s",bpm,status);
  SDL_SetWindowTitle(win,title);
  SDL_GetRendererOutputSize(ren,&w,&h);int scale=w/360;if(scale<1)scale=1;if(scale>3)scale=3;
  SDL_SetRenderDrawColor(ren,22,19,18,255);SDL_RenderClear(ren);
+ if(fx_page){
+  fill_rect(0,0,w,76*scale,42,34,30);fill_rect(20*scale,18*scale,9*scale,30*scale,230,164,70);
+  draw_text(40*scale,18*scale,"FX CHAIN",3*scale,244,222,190);
+  snprintf(line,sizeof line,"WET %d",(int)(fx_settings.wet*100.0f));draw_text(w-100*scale,20*scale,line,2*scale,230,164,70);
+  int gx=24*scale,gy=110*scale,gap=12*scale,cw=(w-2*gx-2*gap)/3,ch=(h-190*scale-gap)/2;
+  for(unsigned i=0;i<BRK_FX_SLOTS;i++){
+   brk_fxslot_t *slot=fx_slot(i);int x=gx+(int)(i%3)*(cw+gap),y=gy+(int)(i/3)*(ch+gap);
+   fill_rect(x,y,cw,ch,i==fx_selected?91:42,i==fx_selected?55:36,i==fx_selected?38:32);
+   snprintf(line,sizeof line,"SLOT %u",i+1);draw_text(x+10*scale,y+10*scale,line,2*scale,191,151,108);
+   draw_text(x+10*scale,y+40*scale,BRK_FXT_NAME[slot->type],2*scale,244,222,190);
+   draw_text(x+10*scale,y+68*scale,slot->on?"ON":"BYPASS",2*scale,slot->on?230:150,slot->on?164:145,slot->on?70:135);
+   snprintf(line,sizeof line,"MIX %u",(unsigned)(slot->mix*100.0f));draw_text(x+10*scale,y+96*scale,line,2*scale,185,170,145);
+   if(i==fx_selected){fill_rect(x+10*scale,y+ch-16*scale,cw-20*scale,5*scale,60,50,44);float level=meter.out;if(level<0)level=0;if(level>1)level=1;fill_rect(x+10*scale,y+ch-16*scale,(int)((cw-20*scale)*level),5*scale,230,164,70);}
+  }
+  fill_rect(0,h-48*scale,w,48*scale,42,34,30);
+  draw_text(20*scale,h-34*scale,"LEFT RIGHT SLOT  E TYPE  T BYPASS  COMMA PERIOD MIX  W S WET",scale,236,207,164);
+  SDL_RenderPresent(ren);return;
+ }
  fill_rect(0,0,w,76*scale,42,34,30);
  fill_rect(20*scale,18*scale,9*scale,30*scale,230,164,70);
  draw_text(40*scale,18*scale,"CHOPPAH BOY",3*scale,244,222,190);
