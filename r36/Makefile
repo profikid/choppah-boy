@@ -82,6 +82,7 @@ sdk-aarch64-link-check:
 	@test -f $(CROSS)/lib/libSDL2-2.0.so.0 || { echo "Missing PortMaster AArch64 SDL2 library under $(CROSS)/lib"; exit 2; }
 	@rm -f build/choppah.aarch64 $(O2ARM)/boy-main.o
 	$(MAKE) aarch64 ENGINE_BACKEND=sdk CROSS="$(CROSS)"
+	python3 tools/check_aarch64_elf.py build/choppah.aarch64
 
 # Compile the SDK engine translation units for the handheld target ABI.
 # This does not compile Boy app sources or replace the full PortMaster SDL2 link.
