@@ -48,3 +48,27 @@ jobs:
           SDL_VIDEODRIVER: dummy
           SDL_AUDIODRIVER: dummy
         run: ./build/choppah.host --smoke
+
+  portmaster-aarch64:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: actions/checkout@v4
+        with:
+          repository: kimschultzdev/decks4all
+          ref: ff44acd28adba98ea34e534ffcd65797ff9620d9
+          path: decks4all
+      - name: Install Zig and packaging tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq zip unzip
+          python3 -m pip install --user --break-system-packages ziglang
+      - name: Build native AArch64 BOY and PortMaster archive
+        run: |
+          make -C r36 clean
+          make -C r36 aarch64 CROSS="$GITHUB_WORKSPACE/decks4all/cross"
+          make -C r36 port CROSS="$GITHUB_WORKSPACE/decks4all/cross"
+          unzip -l r36/dist/choppah-boy-0.6.zip | grep -F "choppah/port.json"
