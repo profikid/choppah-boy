@@ -23,7 +23,7 @@ static SDL_Window *win;
 static SDL_Renderer *ren;
 static SDL_AudioDeviceID audio;
 static SDL_GameController *controller;
-static int upper_slices;
+static int upper_slices, axis_x, axis_y;
 static SDL_mutex *lock;
 static brk_engine_context_t *engine;
 static brk_fx_context_t *fx;
@@ -137,7 +137,7 @@ static void draw(void){
   unsigned ix=first+(unsigned)row;int y=list_y+6*scale+row*row_h;
   if(ix==selected)fill_rect(list_x+4*scale,y-2*scale,list_w-8*scale,row_h,88,54,39);
   char name[48];snprintf(name,sizeof name,"%.30s",files[ix].name);
-  draw_text(list_x+10*scale,y,name,2*scale,ix==selected?255:180,ix==selected?210:178,ix==selected?142:166);
+  draw_text(list_x+10*scale,y,name,scale,ix==selected?255:180,ix==selected?210:178,ix==selected?142:166);
  }
  int grid_x=list_x+list_w+20*scale,grid_y=110*scale,gap=8*scale;
  int grid_w=w-grid_x-20*scale,grid_h=h-190*scale;
@@ -155,16 +155,17 @@ static void draw(void){
   fill_rect(grid_x,grid_y+grid_h+8*scale,(int)(grid_w*p),4*scale,230,164,70);
  }
  fill_rect(0,h-48*scale,w,48*scale,42,34,30);
- draw_text(20*scale,h-36*scale,status,2*scale,236,207,164);
- draw_text(w/2,h-36*scale,"START PLAY  BACK LOAD  R1 BANK  ESC QUIT",2*scale,165,148,125);
+ draw_text(20*scale,h-38*scale,status,scale,236,207,164);
+ draw_text(w/2,h-18*scale,"START PLAY  BACK LOAD  R1 BANK  GUIDE QUIT",scale,165,148,125);
  SDL_RenderPresent(ren);
 }
 static void slice_action(int slice,int down){SDL_LockMutex(lock);brk_key_ctx(engine,slice,down);SDL_UnlockMutex(lock);}
+static void browse(int direction){if(!nfiles)return;selected=(selected+nfiles+(direction>0?1:nfiles-1))%nfiles;snprintf(status,sizeof status,"Sample %u/%u: %.110s",selected+1,nfiles,files[selected].name);}
 static void action(SDL_Keycode k){
  if(k==SDLK_ESCAPE||k==SDLK_q)running=0;
  else if(k==SDLK_SPACE){playing=!playing;SDL_LockMutex(lock);brk_play_ctx(engine,playing);SDL_UnlockMutex(lock);message(playing?"Playing":"Stopped");}
- else if(k==SDLK_LEFT||k==SDLK_UP){if(nfiles)selected=(selected+nfiles-1)%nfiles;}
- else if(k==SDLK_RIGHT||k==SDLK_DOWN){if(nfiles)selected=(selected+1)%nfiles;}
+ else if(k==SDLK_LEFT||k==SDLK_UP){browse(-1);}
+ else if(k==SDLK_RIGHT||k==SDLK_DOWN){browse(1);}
  else if(k==SDLK_RETURN||k==SDLK_z){if(nfiles)load_wav(files[selected].path);}
  else if(k>=SDLK_1&&k<=SDLK_8){slice_action((int)(k-SDLK_1),1);}
  else if(k==SDLK_MINUS||k==SDLK_EQUALS){bpm+=k==SDLK_EQUALS?1:-1;if(bpm<60)bpm=60;if(bpm>200)bpm=200;SDL_LockMutex(lock);brk_tempo_ctx(engine,bpm);brk_fx_tempo_ctx(fx,bpm);SDL_UnlockMutex(lock);}
@@ -183,6 +184,6 @@ int main(int argc,char**argv){
  SDL_AudioSpec want,have;SDL_zero(want);want.freq=44100;want.format=AUDIO_S16SYS;want.channels=2;want.samples=512;want.callback=audio_cb;
  audio=SDL_OpenAudioDevice(NULL,0,&want,&have,0);if(!audio){fprintf(stderr,"audio: %s\n",SDL_GetError());return 1;}
  scan();SDL_PauseAudioDevice(audio,0);
- while(running){SDL_Event e;while(SDL_PollEvent(&e)){if(e.type==SDL_QUIT)running=0;else if(e.type==SDL_KEYDOWN&&!e.key.repeat)action(e.key.keysym.sym);else if(e.type==SDL_KEYUP&&e.key.keysym.sym>=SDLK_1&&e.key.keysym.sym<=SDLK_8)slice_action((int)(e.key.keysym.sym-SDLK_1),0);else if(e.type==SDL_CONTROLLERBUTTONDOWN||e.type==SDL_CONTROLLERBUTTONUP){int down=e.type==SDL_CONTROLLERBUTTONDOWN;switch(e.cbutton.button){case SDL_CONTROLLER_BUTTON_RIGHTSHOULDER:upper_slices=down;break;case SDL_CONTROLLER_BUTTON_START:if(down)action(SDLK_SPACE);break;case SDL_CONTROLLER_BUTTON_BACK:if(down)action(SDLK_RETURN);break;case SDL_CONTROLLER_BUTTON_B:slice_action((upper_slices?8:0)+7,down);break;case SDL_CONTROLLER_BUTTON_DPAD_LEFT:slice_action((upper_slices?8:0)+0,down);break;case SDL_CONTROLLER_BUTTON_DPAD_UP:slice_action((upper_slices?8:0)+1,down);break;case SDL_CONTROLLER_BUTTON_DPAD_RIGHT:slice_action((upper_slices?8:0)+2,down);break;case SDL_CONTROLLER_BUTTON_DPAD_DOWN:slice_action((upper_slices?8:0)+3,down);break;case SDL_CONTROLLER_BUTTON_Y:slice_action((upper_slices?8:0)+4,down);break;case SDL_CONTROLLER_BUTTON_X:slice_action((upper_slices?8:0)+5,down);break;case SDL_CONTROLLER_BUTTON_A:slice_action((upper_slices?8:0)+6,down);break;}}}draw();SDL_Delay(8);if(smoke)running=0;}
+ while(running){SDL_Event e;while(SDL_PollEvent(&e)){if(e.type==SDL_QUIT)running=0;else if(e.type==SDL_KEYDOWN&&!e.key.repeat)action(e.key.keysym.sym);else if(e.type==SDL_KEYUP&&e.key.keysym.sym>=SDLK_1&&e.key.keysym.sym<=SDLK_8)slice_action((int)(e.key.keysym.sym-SDLK_1),0);else if(e.type==SDL_CONTROLLERBUTTONDOWN||e.type==SDL_CONTROLLERBUTTONUP){int down=e.type==SDL_CONTROLLERBUTTONDOWN;switch(e.cbutton.button){case SDL_CONTROLLER_BUTTON_RIGHTSHOULDER:upper_slices=down;break;case SDL_CONTROLLER_BUTTON_START:if(down)action(SDLK_SPACE);break;case SDL_CONTROLLER_BUTTON_GUIDE:if(down)action(SDLK_ESCAPE);break;case SDL_CONTROLLER_BUTTON_BACK:if(down)action(SDLK_RETURN);break;case SDL_CONTROLLER_BUTTON_B:slice_action((upper_slices?8:0)+7,down);break;case SDL_CONTROLLER_BUTTON_DPAD_LEFT:slice_action((upper_slices?8:0)+0,down);break;case SDL_CONTROLLER_BUTTON_DPAD_UP:slice_action((upper_slices?8:0)+1,down);break;case SDL_CONTROLLER_BUTTON_DPAD_RIGHT:slice_action((upper_slices?8:0)+2,down);break;case SDL_CONTROLLER_BUTTON_DPAD_DOWN:slice_action((upper_slices?8:0)+3,down);break;case SDL_CONTROLLER_BUTTON_Y:slice_action((upper_slices?8:0)+4,down);break;case SDL_CONTROLLER_BUTTON_X:slice_action((upper_slices?8:0)+5,down);break;case SDL_CONTROLLER_BUTTON_A:slice_action((upper_slices?8:0)+6,down);break;}}else if(e.type==SDL_CONTROLLERAXISMOTION){if(e.caxis.axis==SDL_CONTROLLER_AXIS_LEFTX){int v=e.caxis.value;if(v>16000&&axis_x<=16000)browse(1);else if(v< -16000&&axis_x>=-16000)browse(-1);axis_x=v;}else if(e.caxis.axis==SDL_CONTROLLER_AXIS_LEFTY){int v=e.caxis.value;if(v>16000&&axis_y<=16000)browse(1);else if(v< -16000&&axis_y>=-16000)browse(-1);axis_y=v;}}}draw();SDL_Delay(8);if(smoke)running=0;}
  SDL_Delay(30);SDL_PauseAudioDevice(audio,1);SDL_CloseAudioDevice(audio);if(controller)SDL_GameControllerClose(controller);SDL_DestroyRenderer(ren);SDL_DestroyWindow(win);SDL_DestroyMutex(lock);SDL_Quit();free(pcm);free(engine_mem);free(fx_mem);return 0;
 }
