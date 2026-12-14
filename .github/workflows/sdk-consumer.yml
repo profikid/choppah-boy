@@ -1,0 +1,54 @@
+name: Boy SDK consumer
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - ".gitmodules"
+      - "sdk"
+      - "r36/**"
+      - "docs/SDK_CONSUMER_MIGRATION.md"
+      - ".github/workflows/sdk-consumer.yml"
+  push:
+    branches: [main]
+    paths:
+      - ".gitmodules"
+      - "sdk"
+      - "r36/**"
+      - "docs/SDK_CONSUMER_MIGRATION.md"
+      - ".github/workflows/sdk-consumer.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: boy-sdk-consumer-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  sdk-consumer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Install desktop and cross-compile tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libsdl2-dev
+          python3 -m pip install --user --break-system-packages pillow ziglang
+
+      - name: Generate firmware headers for the handheld app
+        run: python3 base/tools/build.py app --host
+
+      - name: Preserve and build the local backend
+        run: make -C r36 host ENGINE_BACKEND=local
+
+      - name: Build the SDK backend on desktop
+        run: make -C r36 host ENGINE_BACKEND=sdk
+
+      - name: Compile the complete SDK backend for AArch64
+        run: make -C r36 sdk-aarch64-check ENGINE_BACKEND=sdk
