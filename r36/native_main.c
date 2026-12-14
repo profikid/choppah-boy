@@ -197,9 +197,14 @@ static void draw_text(int x,int y,const char *text,int scale,Uint8 r,Uint8 g,Uin
 static void fill_rect(int x,int y,int w,int h,Uint8 r,Uint8 g,Uint8 b){
  SDL_SetRenderDrawColor(ren,r,g,b,255);SDL_Rect q={x,y,w,h};SDL_RenderFillRect(ren,&q);
 }
+static void draw_record_badge(int w,int scale){
+ if(!record_fp)return;
+ fill_rect(w-66*scale,14*scale,52*scale,28*scale,126,42,30);
+ draw_text(w-60*scale,21*scale,"REC",2*scale,255,220,190);
+}
 static void draw_slice_editor(int w,int h,int scale){
  char line[96];fill_rect(0,0,w,76*scale,42,34,30);fill_rect(20*scale,18*scale,9*scale,30*scale,230,164,70);
- draw_text(40*scale,18*scale,"SLICE EDITOR",3*scale,244,222,190);
+ draw_text(40*scale,18*scale,"SLICE EDITOR",3*scale,244,222,190);draw_record_badge(w,scale);
  snprintf(line,sizeof line,"SLICE %02u",slice_selected);draw_text(w-120*scale,20*scale,line,2*scale,230,164,70);
  draw_text(24*scale,96*scale,"WAVEFORM / 16 CUTS",2*scale,191,151,108);
  int x0=24*scale,x1=w-24*scale,y0=132*scale,y1=h-112*scale;
@@ -251,7 +256,7 @@ static void draw(void){
  if(fx_page){
   fill_rect(0,0,w,76*scale,42,34,30);fill_rect(20*scale,18*scale,9*scale,30*scale,230,164,70);
   draw_text(40*scale,18*scale,"FX CHAIN",3*scale,244,222,190);
-  snprintf(line,sizeof line,"WET %d",(int)(fx_settings.wet*100.0f));draw_text(w-100*scale,20*scale,line,2*scale,230,164,70);
+  snprintf(line,sizeof line,"WET %d",(int)(fx_settings.wet*100.0f));draw_text(w-100*scale,20*scale,line,2*scale,230,164,70);draw_record_badge(w,scale);
   int gx=24*scale,gy=110*scale,gap=12*scale,cw=(w-2*gx-2*gap)/3,ch=(h-190*scale-gap)/2;
   for(unsigned i=0;i<BRK_FX_SLOTS;i++){
    brk_fxslot_t *slot=fx_slot(i);int x=gx+(int)(i%3)*(cw+gap),y=gy+(int)(i/3)*(ch+gap);
@@ -269,7 +274,7 @@ static void draw(void){
  if(seq_page){
   fill_rect(0,0,w,76*scale,42,34,30);fill_rect(20*scale,18*scale,9*scale,30*scale,230,164,70);
   draw_text(40*scale,18*scale,"STEP SEQUENCER",3*scale,244,222,190);
-  snprintf(line,sizeof line,"BPM %.1f",bpm);draw_text(w-120*scale,20*scale,line,2*scale,230,164,70);
+  snprintf(line,sizeof line,"BPM %.1f",bpm);draw_text(w-120*scale,20*scale,line,2*scale,230,164,70);draw_record_badge(w,scale);
   draw_text(24*scale,100*scale,"ONE LANE  16 STEPS",2*scale,191,151,108);
   brk_step_t steps[BRK_STEPS_PER_BAR];SDL_LockMutex(lock);for(unsigned i=0;i<BRK_STEPS_PER_BAR;i++)brk_step_get_ctx(engine,i,&steps[i]);SDL_UnlockMutex(lock);
   int left=20*scale,gap=2*scale,cw=(w-40*scale-15*gap)/16,top=150*scale,ch=110*scale;
