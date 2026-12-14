@@ -3,7 +3,7 @@
 #   make host ENGINE_BACKEND=local  desktop build using the preserved local DSP
 #   make host ENGINE_BACKEND=sdk    desktop build against the pinned public SDK
 #   make aarch64 ENGINE_BACKEND=... handheld binary (Zig + SDL2 from CROSS)
-#   make sdk-aarch64-check           compile the five SDK engine units for AArch64 (not a full app build)
+#   make sdk-aarch64-check           compile the complete SDK engine source set for AArch64 (not a full app build)
 #   make sdk-native-smoke             build and run an FM-1-independent SDK context consumer
 #   make port                        PortMaster zip
 #   make sd                          copy the port onto the SD card (SDCARD=...)
