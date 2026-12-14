@@ -91,7 +91,8 @@ static void action(SDL_Keycode k){
  else if(k==SDLK_MINUS||k==SDLK_EQUALS){bpm+=k==SDLK_EQUALS?1:-1;if(bpm<60)bpm=60;if(bpm>200)bpm=200;SDL_LockMutex(lock);brk_tempo_ctx(engine,bpm);brk_fx_tempo_ctx(fx,bpm);SDL_UnlockMutex(lock);}
 }
 int main(int argc,char**argv){
- if(argc>1)snprintf(sample_dir,sizeof sample_dir,"%s",argv[1]);
+ int smoke=argc>1&&!strcmp(argv[1],"--smoke");
+ if(argc>1&&!smoke)snprintf(sample_dir,sizeof sample_dir,"%s",argv[1]);
  size_t eb=brk_engine_context_size(),ea=brk_engine_context_alignment(),fb=brk_fx_context_size();
  engine_mem=malloc(eb+ea);fx_mem=malloc(fb+8);if(!engine_mem||!fx_mem){fputs("engine allocation failed\n",stderr);return 1;}
  uintptr_t ep=((uintptr_t)engine_mem+ea-1)&~(uintptr_t)(ea-1),fp=((uintptr_t)fx_mem+7)&~(uintptr_t)7;
@@ -103,6 +104,6 @@ int main(int argc,char**argv){
  SDL_AudioSpec want,have;SDL_zero(want);want.freq=44100;want.format=AUDIO_S16SYS;want.channels=2;want.samples=512;want.callback=audio_cb;
  audio=SDL_OpenAudioDevice(NULL,0,&want,&have,0);if(!audio){fprintf(stderr,"audio: %s\n",SDL_GetError());return 1;}
  scan();SDL_PauseAudioDevice(audio,0);
- while(running){SDL_Event e;while(SDL_PollEvent(&e)){if(e.type==SDL_QUIT)running=0;else if(e.type==SDL_KEYDOWN&&!e.key.repeat)action(e.key.keysym.sym);else if(e.type==SDL_CONTROLLERBUTTONDOWN){switch(e.cbutton.button){case SDL_CONTROLLER_BUTTON_START:action(SDLK_SPACE);break;case SDL_CONTROLLER_BUTTON_A:action(SDLK_RETURN);break;case SDL_CONTROLLER_BUTTON_B:action(SDLK_ESCAPE);break;case SDL_CONTROLLER_BUTTON_DPAD_LEFT:action(SDLK_LEFT);break;case SDL_CONTROLLER_BUTTON_DPAD_RIGHT:action(SDLK_RIGHT);break;case SDL_CONTROLLER_BUTTON_DPAD_UP:action(SDLK_UP);break;case SDL_CONTROLLER_BUTTON_DPAD_DOWN:action(SDLK_DOWN);break;}}}draw();SDL_Delay(8);}
- SDL_PauseAudioDevice(audio,1);SDL_CloseAudioDevice(audio);SDL_DestroyRenderer(ren);SDL_DestroyWindow(win);SDL_DestroyMutex(lock);SDL_Quit();free(pcm);free(engine_mem);free(fx_mem);return 0;
+ while(running){SDL_Event e;while(SDL_PollEvent(&e)){if(e.type==SDL_QUIT)running=0;else if(e.type==SDL_KEYDOWN&&!e.key.repeat)action(e.key.keysym.sym);else if(e.type==SDL_CONTROLLERBUTTONDOWN){switch(e.cbutton.button){case SDL_CONTROLLER_BUTTON_START:action(SDLK_SPACE);break;case SDL_CONTROLLER_BUTTON_A:action(SDLK_RETURN);break;case SDL_CONTROLLER_BUTTON_B:action(SDLK_ESCAPE);break;case SDL_CONTROLLER_BUTTON_DPAD_LEFT:action(SDLK_LEFT);break;case SDL_CONTROLLER_BUTTON_DPAD_RIGHT:action(SDLK_RIGHT);break;case SDL_CONTROLLER_BUTTON_DPAD_UP:action(SDLK_UP);break;case SDL_CONTROLLER_BUTTON_DPAD_DOWN:action(SDLK_DOWN);break;}}}draw();SDL_Delay(8);if(smoke)running=0;}
+ SDL_Delay(30);SDL_PauseAudioDevice(audio,1);SDL_CloseAudioDevice(audio);SDL_DestroyRenderer(ren);SDL_DestroyWindow(win);SDL_DestroyMutex(lock);SDL_Quit();free(pcm);free(engine_mem);free(fx_mem);return 0;
 }
