@@ -442,7 +442,11 @@ static void action(SDL_Keycode k){
 }
 int main(int argc,char**argv){
  int smoke=argc>1&&!strcmp(argv[1],"--smoke");
+ const char *env_samples=getenv("CHOPPAH_SAMPLES"),*env_data=getenv("CHOPPAH_DATA");
+ if(env_samples&&env_samples[0])snprintf(sample_dir,sizeof sample_dir,"%s",env_samples);
+ if(env_data&&env_data[0])snprintf(data_dir,sizeof data_dir,"%s",env_data);
  if(argc>1&&!smoke)snprintf(sample_dir,sizeof sample_dir,"%s",argv[1]);
+ if(strlen(sample_dir)>=sizeof sample_dir||strlen(data_dir)>=sizeof data_dir){fputs("storage path too long\n",stderr);return 1;}
  size_t eb=brk_engine_context_size(),ea=brk_engine_context_alignment(),fb=brk_fx_context_size();
  engine_mem=malloc(eb+ea);fx_mem=malloc(fb+8);fx_pool_mem=calloc(BRK_FX_POOL_ST,BRK_PAD_ST_BYTES);dub_mem=(int16_t*)calloc(65536u,sizeof(int16_t));if(!engine_mem||!fx_mem||!fx_pool_mem||!dub_mem){fputs("engine allocation failed\n",stderr);return 1;}
  uintptr_t ep=((uintptr_t)engine_mem+ea-1)&~(uintptr_t)(ea-1),fp=((uintptr_t)fx_mem+7)&~(uintptr_t)7;
