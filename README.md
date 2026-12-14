@@ -2,6 +2,18 @@
 
 CHOPPAH BOY is a standalone native breakbeat instrument for Linux handhelds and desktop SDL2. It owns its UI, input, audio device, sample browser and persistence. The only shared engine implementation is [CHOPPAH SDK](https://github.com/profikid/choppah-sdk).
 
+## Screenshots
+
+Captured from the running native SDL2 application renderer in CI using a deterministic demo break (not mockups).
+
+| Performance | FX chain |
+| --- | --- |
+| ![CHOPPAH BOY performance screen](docs/imgs/01-performance.png) | ![CHOPPAH BOY FX chain](docs/imgs/02-fx-chain.png) |
+
+| Step sequencer | Slice editor |
+| --- | --- |
+| ![CHOPPAH BOY step sequencer](docs/imgs/03-sequencer.png) | ![CHOPPAH BOY waveform slice editor](docs/imgs/04-slice-editor.png) |
+
 ## Build
 
 ```sh
