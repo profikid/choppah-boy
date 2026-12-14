@@ -34,7 +34,8 @@ static brk_fxslot_t fx_ext[2], fx_pads[BRK_PAD_V];
 static brk_fxx_t fx_more[BRK_FX_SLOTS];
 static brk_mbc_t fx_mbc[BRK_FX_SLOTS];
 static unsigned fx_selected;
-static int fx_page, lower_pads;
+static int fx_page, seq_page, lower_pads;
+static unsigned seq_selected;
 static uint8_t pad_held[BRK_PAD_V];
 static brk_fxslot_t *fx_slot(unsigned slot);
 static int16_t *pcm;
@@ -149,7 +150,28 @@ static void draw(void){
    if(i==fx_selected){fill_rect(x+10*scale,y+ch-16*scale,cw-20*scale,5*scale,60,50,44);float level=meter.out;if(level<0)level=0;if(level>1)level=1;fill_rect(x+10*scale,y+ch-16*scale,(int)((cw-20*scale)*level),5*scale,230,164,70);}
   }
   fill_rect(0,h-48*scale,w,48*scale,42,34,30);
-  draw_text(20*scale,h-34*scale,"LEFT RIGHT SLOT  E TYPE  T BYPASS  COMMA PERIOD MIX  W S WET  A BYPASS B TYPE",scale,236,207,164);
+  draw_text(20*scale,h-34*scale,"LEFT RIGHT SLOT  E TYPE  T BYPASS  COMMA PERIOD MIX  W V WET  A BYPASS B TYPE",scale,236,207,164);
+  SDL_RenderPresent(ren);return;
+ }
+ if(seq_page){
+  fill_rect(0,0,w,76*scale,42,34,30);fill_rect(20*scale,18*scale,9*scale,30*scale,230,164,70);
+  draw_text(40*scale,18*scale,"STEP SEQUENCER",3*scale,244,222,190);
+  snprintf(line,sizeof line,"BPM %.1f",bpm);draw_text(w-120*scale,20*scale,line,2*scale,230,164,70);
+  draw_text(24*scale,100*scale,"ONE LANE  16 STEPS",2*scale,191,151,108);
+  brk_step_t steps[BRK_STEPS_PER_BAR];SDL_LockMutex(lock);for(unsigned i=0;i<BRK_STEPS_PER_BAR;i++)brk_step_get_ctx(engine,i,&steps[i]);SDL_UnlockMutex(lock);
+  int left=20*scale,gap=2*scale,cw=(w-40*scale-15*gap)/16,top=150*scale,ch=110*scale;
+  for(unsigned i=0;i<BRK_STEPS_PER_BAR;i++){
+   int x=left+(int)i*(cw+gap),active=(int)i==state.bar16;brk_step_t *st=&steps[i];
+   fill_rect(x,top,cw,ch,active?190:(st->on?75:38),active?112:(st->on?70:35),active?54:(st->on?60:34));
+   snprintf(line,sizeof line,"%02u",i+1);draw_text(x+3*scale,top+7*scale,line,scale,active?255:190,active?225:180,active?170:150);
+   if(st->slice<0)snprintf(line,sizeof line,"LOOP");else snprintf(line,sizeof line,"S%02d",(unsigned)st->slice+1u);
+   draw_text(x+3*scale,top+30*scale,line,scale,st->on?245:125,st->on?215:125,st->on?170:125);
+   snprintf(line,sizeof line,"R%u",st->ratchet);draw_text(x+3*scale,top+53*scale,line,scale,st->on?210:115,st->on?180:115,st->on?145:115);
+   snprintf(line,sizeof line,"P%u",st->prob);draw_text(x+3*scale,top+76*scale,line,scale,st->on?210:115,st->on?180:115,st->on?145:115);
+   if(i==seq_selected)fill_rect(x,top+ch-5*scale,cw,5*scale,230,164,70);
+  }
+  fill_rect(0,h-48*scale,w,48*scale,42,34,30);
+  draw_text(20*scale,h-36*scale,"S / R3 PAGE  ARROWS STEP  UP DOWN SLICE  ENTER ON  R RATC  P PROB  Z X PITCH",scale,236,207,164);
   SDL_RenderPresent(ren);return;
  }
  fill_rect(0,0,w,76*scale,42,34,30);
@@ -238,11 +260,22 @@ static void fx_mix(float delta){brk_fxslot_t *slot=fx_slot(fx_selected);slot->mi
 static void fx_wet(float delta){fx_settings.wet+=delta;if(fx_settings.wet<0)fx_settings.wet=0;if(fx_settings.wet>1)fx_settings.wet=1;fx_commit();}
 static void fx_pad_action(unsigned pad,int down){if(pad>=BRK_PAD_V)return;pad_held[pad]=(uint8_t)down;SDL_LockMutex(lock);brk_fx_set_pad_ctx(fx,pad,&fx_pads[pad],(uint32_t)down);SDL_UnlockMutex(lock);}
 static void slice_action(int slice,int down){SDL_LockMutex(lock);brk_key_ctx(engine,slice,down);SDL_UnlockMutex(lock);}
+static void seq_read(unsigned i,brk_step_t *step){SDL_LockMutex(lock);brk_step_get_ctx(engine,i,step);SDL_UnlockMutex(lock);}
+static void seq_write(unsigned i,const brk_step_t *step){SDL_LockMutex(lock);brk_step_set_ctx(engine,i,step);SDL_UnlockMutex(lock);}
+static void seq_select(int direction){seq_selected=(seq_selected+BRK_STEPS_PER_BAR+(direction>0?1:BRK_STEPS_PER_BAR-1))%BRK_STEPS_PER_BAR;}
+static void seq_toggle(void){brk_step_t st;seq_read(seq_selected,&st);st.on=(uint8_t)!st.on;if(st.on){if(!st.ratchet)st.ratchet=1;if(!st.prob)st.prob=100;}seq_write(seq_selected,&st);}
+static void seq_slice(int direction){brk_step_t st;seq_read(seq_selected,&st);int slice=st.slice;if(slice<0)slice=direction>0?0:15;else slice=(slice+16+(direction>0?1:15))%16;st.slice=(int8_t)slice;st.on=1;if(!st.ratchet)st.ratchet=1;if(!st.prob)st.prob=100;seq_write(seq_selected,&st);}
+static void seq_set_slice(unsigned slice){brk_step_t st;seq_read(seq_selected,&st);st.slice=(int8_t)(slice%16u);st.on=1;if(!st.ratchet)st.ratchet=1;if(!st.prob)st.prob=100;seq_write(seq_selected,&st);}
+static void seq_ratchet(void){brk_step_t st;seq_read(seq_selected,&st);st.ratchet=(uint8_t)(st.ratchet>=4u?1u:st.ratchet+1u);seq_write(seq_selected,&st);}
+static void seq_probability(void){static const uint8_t p[]={100,75,50,25,0};brk_step_t st;seq_read(seq_selected,&st);unsigned i=0;while(i<4u&&st.prob!=p[i])i++;st.prob=p[(i+1u)%5u];seq_write(seq_selected,&st);}
+static void seq_pitch(int direction){brk_step_t st;seq_read(seq_selected,&st);int pitch=st.pitch+direction;if(pitch< -12)pitch=-12;if(pitch>12)pitch=12;st.pitch=(int8_t)pitch;seq_write(seq_selected,&st);}
+static void seq_init(void){SDL_LockMutex(lock);for(unsigned i=0;i<BRK_STEPS_PER_BAR;i++){brk_step_t st;brk_step_get_ctx(engine,i,&st);if(!st.ratchet)st.ratchet=1;if(!st.prob)st.prob=100;brk_step_set_ctx(engine,i,&st);}SDL_UnlockMutex(lock);}
 static void browse(int direction){if(!nfiles)return;selected=(selected+nfiles+(direction>0?1:nfiles-1))%nfiles;snprintf(status,sizeof status,"Sample %u/%u: %.110s",selected+1,nfiles,files[selected].name);}
 static int pad_for_key(SDL_Keycode k){switch(k){case SDLK_q:return 0;case SDLK_w:return 1;case SDLK_e:return 2;case SDLK_r:return 3;default:return -1;}}
 static void action(SDL_Keycode k){
  if(k==SDLK_ESCAPE)running=0;
- else if(k==SDLK_f){fx_page=!fx_page;message(fx_page?"FX chain":"Performance");}
+ else if(k==SDLK_f){fx_page=!fx_page;seq_page=0;message(fx_page?"FX chain":"Performance");}
+ else if(k==SDLK_s){seq_page=!seq_page;fx_page=0;message(seq_page?"Step sequencer":"Performance");}
  else if(k==SDLK_SPACE){playing=!playing;SDL_LockMutex(lock);brk_play_ctx(engine,playing);SDL_UnlockMutex(lock);message(playing?"Playing":"Stopped");}
  else if(fx_page){
   if(k==SDLK_LEFT||k==SDLK_DOWN||k==SDLK_LEFTBRACKET)fx_select(-1);
@@ -252,8 +285,20 @@ static void action(SDL_Keycode k){
   else if(k==SDLK_t)fx_toggle();
   else if(k==SDLK_COMMA)fx_mix(-0.05f);
   else if(k==SDLK_PERIOD)fx_mix(0.05f);
-  else if(k==SDLK_s)fx_wet(-0.05f);
+  else if(k==SDLK_v)fx_wet(-0.05f);
   else if(k==SDLK_w)fx_wet(0.05f);
+ }
+ else if(seq_page){
+  if(k==SDLK_LEFT||k==SDLK_LEFTBRACKET)seq_select(-1);
+  else if(k==SDLK_RIGHT||k==SDLK_RIGHTBRACKET)seq_select(1);
+  else if(k==SDLK_UP)seq_slice(1);
+  else if(k==SDLK_DOWN)seq_slice(-1);
+  else if(k==SDLK_RETURN||k==SDLK_a)seq_toggle();
+  else if(k==SDLK_r)seq_ratchet();
+  else if(k==SDLK_p)seq_probability();
+  else if(k==SDLK_z)seq_pitch(-1);
+  else if(k==SDLK_x)seq_pitch(1);
+  else if(k>=SDLK_1&&k<=SDLK_8)seq_set_slice((unsigned)(k-SDLK_1));
  }
  else if(pad_for_key(k)>=0)fx_pad_action((unsigned)pad_for_key(k),1);
  else if(k==SDLK_LEFT||k==SDLK_UP){browse(-1);}
@@ -270,7 +315,7 @@ int main(int argc,char**argv){
  uintptr_t ep=((uintptr_t)engine_mem+ea-1)&~(uintptr_t)(ea-1),fp=((uintptr_t)fx_mem+7)&~(uintptr_t)7;
  engine=brk_engine_context_init((void*)ep,eb);fx=brk_fx_context_init((void*)fp,fb);if(!engine||!fx){fputs("engine init failed\n",stderr);return 1;}
  if(SDL_Init(SDL_INIT_VIDEO|SDL_INIT_AUDIO|SDL_INIT_GAMECONTROLLER|SDL_INIT_EVENTS)){fprintf(stderr,"SDL: %s\n",SDL_GetError());return 1;}
- lock=SDL_CreateMutex();fx_init();if(SDL_NumJoysticks()>0&&SDL_IsGameController(0))controller=SDL_GameControllerOpen(0);win=SDL_CreateWindow("CHOPPAH BOY",SDL_WINDOWPOS_CENTERED,SDL_WINDOWPOS_CENTERED,720,720,SDL_WINDOW_SHOWN|SDL_WINDOW_RESIZABLE);
+ lock=SDL_CreateMutex();fx_init();seq_init();if(SDL_NumJoysticks()>0&&SDL_IsGameController(0))controller=SDL_GameControllerOpen(0);win=SDL_CreateWindow("CHOPPAH BOY",SDL_WINDOWPOS_CENTERED,SDL_WINDOWPOS_CENTERED,720,720,SDL_WINDOW_SHOWN|SDL_WINDOW_RESIZABLE);
  if(!win){fprintf(stderr,"window: %s\n",SDL_GetError());return 1;}ren=SDL_CreateRenderer(win,-1,SDL_RENDERER_ACCELERATED|SDL_RENDERER_PRESENTVSYNC);if(!ren)ren=SDL_CreateRenderer(win,-1,SDL_RENDERER_SOFTWARE);
  if(!ren){fprintf(stderr,"renderer: %s\n",SDL_GetError());return 1;}
  SDL_AudioSpec want,have;SDL_zero(want);want.freq=44100;want.format=AUDIO_S16SYS;want.channels=2;want.samples=512;want.callback=audio_cb;
@@ -282,31 +327,32 @@ int main(int argc,char**argv){
    if(e.type==SDL_QUIT)running=0;
    else if(e.type==SDL_KEYDOWN&&!e.key.repeat)action(e.key.keysym.sym);
    else if(e.type==SDL_KEYUP){
-    if(e.key.keysym.sym>=SDLK_1&&e.key.keysym.sym<=SDLK_8)slice_action((int)(e.key.keysym.sym-SDLK_1),0);
+    if(!seq_page&&e.key.keysym.sym>=SDLK_1&&e.key.keysym.sym<=SDLK_8)slice_action((int)(e.key.keysym.sym-SDLK_1),0);
     else if(pad_for_key(e.key.keysym.sym)>=0)fx_pad_action((unsigned)pad_for_key(e.key.keysym.sym),0);
    }
    else if(e.type==SDL_CONTROLLERBUTTONDOWN||e.type==SDL_CONTROLLERBUTTONUP){
     int down=e.type==SDL_CONTROLLERBUTTONDOWN;uint8_t button=e.cbutton.button;
     switch(button){
      case SDL_CONTROLLER_BUTTON_LEFTSHOULDER:lower_pads=down;break;
-     case SDL_CONTROLLER_BUTTON_LEFTSTICK:if(down){fx_page=!fx_page;message(fx_page?"FX chain":"Performance");}break;
+     case SDL_CONTROLLER_BUTTON_LEFTSTICK:if(down){fx_page=!fx_page;seq_page=0;message(fx_page?"FX chain":"Performance");}break;
+     case SDL_CONTROLLER_BUTTON_RIGHTSTICK:if(down){seq_page=!seq_page;fx_page=0;message(seq_page?"Step sequencer":"Performance");}break;
      case SDL_CONTROLLER_BUTTON_RIGHTSHOULDER:upper_slices=down;break;
      case SDL_CONTROLLER_BUTTON_START:if(down)action(SDLK_SPACE);break;
      case SDL_CONTROLLER_BUTTON_GUIDE:if(down)action(SDLK_ESCAPE);break;
      case SDL_CONTROLLER_BUTTON_BACK:if(down)action(SDLK_RETURN);break;
-     case SDL_CONTROLLER_BUTTON_DPAD_LEFT:if(fx_page){if(down)fx_select(-1);}else slice_action((upper_slices?8:0)+0,down);break;
-     case SDL_CONTROLLER_BUTTON_DPAD_UP:if(fx_page){if(down)fx_mix(0.05f);}else slice_action((upper_slices?8:0)+1,down);break;
-     case SDL_CONTROLLER_BUTTON_DPAD_RIGHT:if(fx_page){if(down)fx_select(1);}else slice_action((upper_slices?8:0)+2,down);break;
-     case SDL_CONTROLLER_BUTTON_DPAD_DOWN:if(fx_page){if(down)fx_mix(-0.05f);}else slice_action((upper_slices?8:0)+3,down);break;
-     case SDL_CONTROLLER_BUTTON_Y:if(pad_held[3]||lower_pads)fx_pad_action(3u,down);else if(fx_page){if(down)fx_wet(0.05f);}else slice_action((upper_slices?8:0)+4,down);break;
-     case SDL_CONTROLLER_BUTTON_X:if(pad_held[2]||lower_pads)fx_pad_action(2u,down);else if(fx_page){if(down)fx_wet(-0.05f);}else slice_action((upper_slices?8:0)+5,down);break;
-     case SDL_CONTROLLER_BUTTON_A:if(pad_held[0]||lower_pads)fx_pad_action(0u,down);else if(fx_page){if(down)fx_toggle();}else slice_action((upper_slices?8:0)+6,down);break;
-     case SDL_CONTROLLER_BUTTON_B:if(pad_held[1]||lower_pads)fx_pad_action(1u,down);else if(fx_page){if(down)fx_cycle_type();}else slice_action((upper_slices?8:0)+7,down);break;
+     case SDL_CONTROLLER_BUTTON_DPAD_LEFT:if(fx_page){if(down)fx_select(-1);}else if(seq_page){if(down)seq_select(-1);}else slice_action((upper_slices?8:0)+0,down);break;
+     case SDL_CONTROLLER_BUTTON_DPAD_UP:if(fx_page){if(down)fx_mix(0.05f);}else if(seq_page){if(down)seq_slice(1);}else slice_action((upper_slices?8:0)+1,down);break;
+     case SDL_CONTROLLER_BUTTON_DPAD_RIGHT:if(fx_page){if(down)fx_select(1);}else if(seq_page){if(down)seq_select(1);}else slice_action((upper_slices?8:0)+2,down);break;
+     case SDL_CONTROLLER_BUTTON_DPAD_DOWN:if(fx_page){if(down)fx_mix(-0.05f);}else if(seq_page){if(down)seq_slice(-1);}else slice_action((upper_slices?8:0)+3,down);break;
+     case SDL_CONTROLLER_BUTTON_Y:if(pad_held[3]||lower_pads)fx_pad_action(3u,down);else if(fx_page){if(down)fx_wet(0.05f);}else if(seq_page){if(down)seq_pitch(1);}else slice_action((upper_slices?8:0)+4,down);break;
+     case SDL_CONTROLLER_BUTTON_X:if(pad_held[2]||lower_pads)fx_pad_action(2u,down);else if(fx_page){if(down)fx_wet(-0.05f);}else if(seq_page){if(down)seq_probability();}else slice_action((upper_slices?8:0)+5,down);break;
+     case SDL_CONTROLLER_BUTTON_A:if(pad_held[0]||lower_pads)fx_pad_action(0u,down);else if(fx_page){if(down)fx_toggle();}else if(seq_page){if(down)seq_toggle();}else slice_action((upper_slices?8:0)+6,down);break;
+     case SDL_CONTROLLER_BUTTON_B:if(pad_held[1]||lower_pads)fx_pad_action(1u,down);else if(fx_page){if(down)fx_cycle_type();}else if(seq_page){if(down)seq_ratchet();}else slice_action((upper_slices?8:0)+7,down);break;
     }
    }
    else if(e.type==SDL_CONTROLLERAXISMOTION){
-    if(e.caxis.axis==SDL_CONTROLLER_AXIS_LEFTX){int v=e.caxis.value;if(fx_page){if(v>16000&&axis_x<=16000)fx_select(1);else if(v< -16000&&axis_x>=-16000)fx_select(-1);}else{if(v>16000&&axis_x<=16000)browse(1);else if(v< -16000&&axis_x>=-16000)browse(-1);}axis_x=v;}
-    else if(e.caxis.axis==SDL_CONTROLLER_AXIS_LEFTY){int v=e.caxis.value;if(fx_page){if(v>16000&&axis_y<=16000)fx_mix(-0.05f);else if(v< -16000&&axis_y>=-16000)fx_mix(0.05f);}else{if(v>16000&&axis_y<=16000)browse(1);else if(v< -16000&&axis_y>=-16000)browse(-1);}axis_y=v;}
+    if(e.caxis.axis==SDL_CONTROLLER_AXIS_LEFTX){int v=e.caxis.value;if(fx_page){if(v>16000&&axis_x<=16000)fx_select(1);else if(v< -16000&&axis_x>=-16000)fx_select(-1);}else if(seq_page){if(v>16000&&axis_x<=16000)seq_select(1);else if(v< -16000&&axis_x>=-16000)seq_select(-1);}else{if(v>16000&&axis_x<=16000)browse(1);else if(v< -16000&&axis_x>=-16000)browse(-1);}axis_x=v;}
+    else if(e.caxis.axis==SDL_CONTROLLER_AXIS_LEFTY){int v=e.caxis.value;if(fx_page){if(v>16000&&axis_y<=16000)fx_mix(-0.05f);else if(v< -16000&&axis_y>=-16000)fx_mix(0.05f);}else if(seq_page){if(v>16000&&axis_y<=16000)seq_slice(-1);else if(v< -16000&&axis_y>=-16000)seq_slice(1);}else{if(v>16000&&axis_y<=16000)browse(1);else if(v< -16000&&axis_y>=-16000)browse(-1);}axis_y=v;}
    }
   }
   draw();SDL_Delay(8);if(smoke)running=0;
