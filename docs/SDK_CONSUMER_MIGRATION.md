@@ -1,64 +1,80 @@
-# CHOPPAH SDK consumer migration audit
+# CHOPPAH BOY: native SDK migration
 
-Status: **SDK 0.3.0 is pinned and compile-selectable; Boy still defaults to its original local DSP. No backend switch has been accepted yet.**
+Status: **in progress.** The production BOY executable still embeds the FM-1 firmware app through fm1-base's host simulator. The native SDK consumer introduced in PR #5 is a separate foundation target, not yet the production runtime.
 
-## SDK pin
+## Non-negotiable architecture
 
-- Repository: https://github.com/profikid/choppah-sdk
-- Preview version: `0.3.0-preview.1` (not yet published as a GitHub release/tag)
-- Immutable source pin: `8f31a4f10c7845fa0656c505ec8e000bffc8a69d`
-- Package: `ChoppahCore`, CMake target `choppah::core`
-- Public API status: 0.3.x preview; no stable ABI or frozen concurrency contract.
+- CHOPPAH SDK is the only engine implementation shared by device applications.
+- BOY is a native SDL2 / PortMaster application. It must not import FM-1 firmware code, FM-1 platform code, FM-1 UI code, `fm1-base`, or a simulated FM-1 device.
+- The FM-1 firmware is a separate native device application over the same SDK. It owns its physical controls, display, audio device, flash, MIDI, Bluetooth and device lifecycle.
+- Both applications use explicit caller-owned playback and FX contexts. No application may use the SDK's legacy default-instance `brk_*` or `brk_fx_*` facade.
+- The SDK owns playback, sequencing, sample voice rendering, split/layer behavior and DSP/FX. Each app owns its native I/O, UI, storage, sample loading and input mapping.
+- No simulator or compatibility runtime is an accepted substitute for a native port.
 
-The SDK's own CI is green at this pin, including the paired playback/FX context and layer-isolation regressions, installed-package consumer test and Linux AArch64 build. FM-1 PR #209 has merged and pins this same SDK commit at `app/sdk`; its merge build and beta firmware/emulator publication both passed.
+## Current repository facts
 
-## Existing Boy engine
+- BOY has a pinned `sdk` submodule and an `fm1-base` submodule at `base`.
+- `r36/main.c` includes `base/host/plat_host.c`, which hosts the FM-1 firmware application. It reaches the firmware state directly.
+- `r36/Makefile` still builds from the firmware app and its generated headers. It has both a local DSP backend and an SDK backend.
+- The SDK backend currently uses the legacy default-instance API through the copied FM-1 app; it is not an independent native SDK application.
+- The SDK exposes caller-owned playback contexts (`brk_engine_context_*`, `brk_*_ctx`) and FX contexts (`brk_fx_context_*`, `brk_fx_*_ctx`). The SDK's legacy facade implementations are `brk_api.c` and `brk_fx_api.c`.
+- The native context-only smoke target in PR #5 links SDK engine sources without either compatibility facade and without `app/`, `base/` or `plat_host.c`.
 
-Boy 0.5 still compiles its local `app/dsp/*.c` sources by default. Keep that backend intact as the known-good comparison path.
+## Migration sequence
 
-The earlier compatibility audit found differences across all five engine source files and all five public headers. The SDK also uses namespaced include paths and C++ linkage guards. The 0.3.0 SDK preserves the legacy `brk_*` and `brk_fx_*` entry points as wrappers over default contexts, but that does not prove every Boy call site, data layout or musical behaviour is compatible.
+### 1. Establish native SDK integration
 
-## Current consumer proof
+- [x] Add a BOY-owned C consumer that allocates aligned playback and FX context storage.
+- [x] Initialize one playback context and one FX context using public SDK APIs.
+- [x] Render and process a block through those contexts.
+- [x] Prove the consumer links without the legacy default-instance facade objects.
+- [x] Run the consumer from CI.
+- [ ] Confirm CI build and runtime smoke pass before merging.
 
-The repository now carries the SDK as a pinned submodule at `sdk`. The R36 Makefile has an explicit backend selector:
+### 2. Build BOY's native runtime
 
-- `ENGINE_BACKEND=local` (default): compiles the preserved Boy `app/dsp` implementation.
-- `ENGINE_BACKEND=sdk`: compiles the pinned SDK sources and gives the SDK's namespaced public headers include precedence.
+Replace the FM-1 firmware unity build with BOY-owned modules. Keep the existing handheld experience and feature set, but implement its behavior directly against SDK contexts.
 
-The SDK backend is opt-in. `make host ENGINE_BACKEND=sdk` proves the complete desktop application links against the SDK's legacy compatibility surface. `make sdk-aarch64-check ENGINE_BACKEND=sdk` compiles the five SDK engine translation units to AArch64 object files. It does **not** compile or link Boy's application translation units for AArch64. The two desktop builds do compile and link the complete application against each backend. These checks are compile evidence only, not audio parity or device acceptance.
+- Native SDL2 audio callback and bounded audio ring.
+- Native input/gamepad mapping and MIDI input.
+- BOY-owned UI, drawing, navigation and editor.
+- BOY-owned pack/sample loading and PCM/ADPCM lifetime management.
+- BOY-owned saves, autosaves and settings.
+- Explicit engine adapter that owns aligned context memory, FX work buffers and teardown ordering.
 
-## Context API and adapter status
+The UI and platform code call the adapter; they do not reach into SDK internals or use compatibility globals.
 
-The SDK exposes caller-owned playback contexts (`brk_engine_context_*` and `brk_*_ctx`) and FX contexts (`brk_fx_context_*` and `brk_fx_*_ctx`). Boy's current SDK build still uses the legacy compatibility entry points, which target the SDK's default singleton instances. This is acceptable for the current single-engine opt-in smoke build, but it is not the intended device adapter and does not prove isolated/multiple playback contexts. The current local backend remains the production default.
+### 3. Remove FM-1 and duplicate engine dependencies
 
-Before the SDK backend can become a real Boy runtime option, the adapter must own aligned playback/FX memory, initialize and pair exactly one context, route every engine and FX call through that pair, and keep PCM/ADPCM and external FX work buffers alive until the engine releases them. Reset/teardown must happen only after audio rendering has stopped. The UI and platform layer must not call SDK globals directly.
+Only after the native runtime has replaced the current executable:
 
-## Next adapter work
+- Remove the `base` submodule and every `fm1-base` platform/simulator reference.
+- Remove the copied `app/` firmware tree and firmware-generated headers from BOY's build.
+- Remove the local duplicate DSP implementation and its alternate backend.
+- Make the SDK context-based runtime the only BOY engine path.
+- Update build, PortMaster packaging, documentation and CI to build the native application only.
 
-Do not delete, overwrite or silently redirect Boy's current DSP source set.
+### 4. Migrate FM-1 firmware to the same explicit API
 
-1. Complete the SDK-backed desktop and AArch64 compile checks while keeping the local backend green.
-2. Add a narrow Boy-owned adapter for paired playback/FX context allocation, initialization, rendering, control forwarding and teardown. Keep device code out of the SDK.
-3. Keep Boy-specific UI, editor, input, MIDI, saves, sample-bank loading and PortMaster packaging unchanged.
-4. Add deterministic render comparisons for playback, slice changes, tempo/pitch, FX, split, layer loops/shots and sample-bank lifetime.
-5. Make the SDK backend the default only after host regressions, AArch64 linking and handheld audio/controller tests pass.
-6. Remove duplicated local engine files only after the adapter and regression evidence are accepted.
+- Allocate and initialize playback and FX contexts in the firmware-owned lifecycle.
+- Convert every firmware/UI call site to the corresponding context API.
+- Route audio rendering, event reads, status, transport, layer, routing and FX through the paired contexts.
+- Keep device-specific PCM, DUB delay and pad-state buffers in firmware-owned memory with documented lifetime and alignment.
+- Remove `brk_api.c` and `brk_fx_api.c` from all consumer builds once no consumer or test uses the legacy facade.
+- Delete legacy public declarations and implementation only after all repositories and tests have migrated.
 
-## Acceptance gates
+## Required validation
 
-- [ ] SDK submodule points to the exact commit recorded above.
-- [ ] Local backend still builds and remains the default.
-- [ ] SDK backend host build passes.
-- [ ] All five SDK engine translation units pass the AArch64 compile check.
-- [ ] Boy-owned adapter uses paired caller-owned playback/FX contexts; no legacy singleton calls remain in the SDK device path.
-- [ ] Full Boy application translation units compile and link for AArch64 against the intended PortMaster SDL2 bundle.
-- [ ] API mapping is documented for every Boy call site crossing the engine boundary.
-- [ ] No duplicate or conflicting engine symbols are linked.
-- [ ] Audio render regression checks cover playback, slice changes, FX, split and sample-bank lifetime.
-- [ ] Full PortMaster AArch64 link passes with the intended SDL2 bundle.
-- [ ] Device test on the intended handheld/CFW confirms audio output and controller responsiveness.
-- [ ] SDK pin and provenance are visible in Boy release metadata.
+- [ ] Native BOY host build and tests pass without any FM-1 source or simulator.
+- [ ] Native BOY AArch64 build links against the intended PortMaster SDL2 bundle.
+- [ ] BOY regression coverage includes playback, slice changes, tempo/pitch, FX, split, layer loops/shots, MIDI, sample-bank lifetime and save/load.
+- [ ] SDK context isolation tests remain green.
+- [ ] FM-1 firmware build fits its real RAM/flash budget with explicit contexts.
+- [ ] FM-1 host/emulator and physical-device audio/control checks pass.
+- [ ] Repository-wide searches show no application calls to legacy default-instance APIs.
+- [ ] BOY has no FM-1 runtime, simulator or firmware imports.
+- [ ] Both applications consume the same pinned SDK engine implementation.
 
-## Why this is separate
+## Scope boundary
 
-Boy proves the shared engine on another device class without slowing FM-1 2.0. The FM-1 integration is now pinned to the same SDK revision, but Boy remains on its original local engine until the selectable SDK backend and adapter are proven. This protects the existing handheld implementation and makes SDK adoption measurable rather than cosmetic.
+The SDK is device-agnostic. SDL2, PortMaster, FM-1 hardware drivers, audio callbacks, buttons, MIDI transports, Bluetooth, flash, filesystems, rendering and UI belong in their respective applications. Do not move device-specific code into the SDK to make the migration superficially easier.
