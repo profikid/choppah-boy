@@ -1,0 +1,24 @@
+name: Native BOY
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: Install native dependencies
+        run: sudo apt-get update && sudo apt-get install -y build-essential libsdl2-dev
+      - name: Build native BOY
+        working-directory: r36
+        run: make clean host sdk-native-smoke
+      - name: Run headless startup smoke
+        working-directory: r36
+        env:
+          SDL_VIDEODRIVER: dummy
+          SDL_AUDIODRIVER: dummy
+        run: ./build/choppah.host --smoke
