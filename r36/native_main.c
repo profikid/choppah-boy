@@ -424,6 +424,16 @@ static void record_stop(void){
  record_drain();
 }
 static void record_toggle(void){if(record_fp)record_stop();else record_start();}
+static uint32_t read_u32le(const uint8_t *p){return (uint32_t)p[0]|((uint32_t)p[1]<<8)|((uint32_t)p[2]<<16)|((uint32_t)p[3]<<24);}
+static int record_self_test(void){
+ record_start();if(!record_fp)return 0;
+ SDL_PauseAudioDevice(audio,0);SDL_Delay(120);record_stop();SDL_PauseAudioDevice(audio,1);
+ FILE *fp=fopen(record_path,"rb");if(!fp)return 0;
+ uint8_t h[44];int ok=fread(h,1,sizeof h,fp)==sizeof h;
+ if(ok)ok=memcmp(h,"RIFF",4)==0&&memcmp(h+8,"WAVEfmt ",8)==0&&memcmp(h+36,"data",4)==0;
+ if(ok){if(fseek(fp,0,SEEK_END)!=0)ok=0;else{long size=ftell(fp);ok=record_bytes>0u&&read_u32le(h+40)==record_bytes&&size==(long)(44u+record_bytes);}}
+ fclose(fp);remove(record_path);return ok;
+}
 
 static float unit_value(float v){if(v!=v)return 0.0f;if(v<0.0f)return 0.0f;if(v>1.0f)return 1.0f;return v;}
 static float signed_unit(float v){if(v!=v)return 0.0f;if(v< -1.0f)return -1.0f;if(v>1.0f)return 1.0f;return v;}
@@ -703,11 +713,12 @@ int main(int argc,char**argv){
  int smoke=argc>1&&!strcmp(argv[1],"--smoke");
  int scan_only=argc>1&&!strcmp(argv[1],"--scan-samples");
  int midi_smoke=argc>1&&!strcmp(argv[1],"--midi-smoke");
+ int record_smoke=argc>1&&!strcmp(argv[1],"--record-smoke");
  const char *env_samples=getenv("CHOPPAH_SAMPLES"),*env_data=getenv("CHOPPAH_DATA");
  int path_len;
  if(env_samples&&env_samples[0]){path_len=snprintf(sample_dir,sizeof sample_dir,"%s",env_samples);if(path_len<0||(size_t)path_len>=sizeof sample_dir){fputs("sample path too long\n",stderr);return 1;}}
  if(env_data&&env_data[0]){path_len=snprintf(data_dir,sizeof data_dir,"%s",env_data);if(path_len<0||(size_t)path_len>=sizeof data_dir){fputs("data path too long\n",stderr);return 1;}}
- if(argc>1&&!smoke&&!scan_only&&!midi_smoke){path_len=snprintf(sample_dir,sizeof sample_dir,"%s",argv[1]);if(path_len<0||(size_t)path_len>=sizeof sample_dir){fputs("sample path too long\n",stderr);return 1;}}
+ if(argc>1&&!smoke&&!scan_only&&!midi_smoke&&!record_smoke){path_len=snprintf(sample_dir,sizeof sample_dir,"%s",argv[1]);if(path_len<0||(size_t)path_len>=sizeof sample_dir){fputs("sample path too long\n",stderr);return 1;}}
  if(scan_only){scan();for(unsigned i=0;i<nfiles;i++)puts(files[i].name);return nfiles?0:1;}
  size_t eb=brk_engine_context_size(),ea=brk_engine_context_alignment(),fb=brk_fx_context_size(),fa=brk_fx_context_alignment();
  if(!eb||!fb||!ea||!fa||eb>SIZE_MAX-(ea-1u)||fb>SIZE_MAX-(fa-1u)){fputs("invalid engine context layout\n",stderr);return 1;}
@@ -721,6 +732,7 @@ int main(int argc,char**argv){
  if(!ren){fprintf(stderr,"renderer: %s\n",SDL_GetError());return 1;}
  SDL_AudioSpec want,have;SDL_zero(want);want.freq=44100;want.format=AUDIO_S16SYS;want.channels=2;want.samples=512;want.callback=audio_cb;
  audio=SDL_OpenAudioDevice(NULL,0,&want,&have,0);if(!audio){fprintf(stderr,"audio: %s\n",SDL_GetError());return 1;}
+ if(record_smoke){int ok=record_self_test();puts(ok?"WAV recorder smoke passed":"WAV recorder smoke failed");SDL_CloseAudioDevice(audio);if(controller)SDL_GameControllerClose(controller);SDL_DestroyRenderer(ren);SDL_DestroyWindow(win);SDL_DestroyMutex(lock);SDL_Quit();free(dub_mem);free(fx_pool_mem);free(engine_mem);free(fx_mem);return ok?0:1;}
  scan();load_state();midi_init();SDL_PauseAudioDevice(audio,0);
  while(running){
   SDL_Event e;
