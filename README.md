@@ -22,6 +22,7 @@ Put WAV breaks in `r36/samples/`; organize them in pack subfolders if desired. B
 - Space / controller Start: play or stop.
 - 1–8: trigger slices; release the key to stop the held slice.
 - - / =: tempo down/up.
+- M: record/stop the final stereo output to a WAV in `data/`; hold controller L1 and press Back to record.
 - MIDI input: notes 36–51 trigger slices 1–16; MIDI Start/Continue/Stop control transport; 24 PPQN MIDI Clock controls tempo.
 - Escape: quit.
 - C opens the waveform slice editor. Left/right selects one of the 15 cut points; up/down moves it, Page Up/Down makes fine adjustments. The 16 cuts are kept ordered and saved with the session.
@@ -29,7 +30,7 @@ Put WAV breaks in `r36/samples/`; organize them in pack subfolders if desired. B
 - Controller D-pad + face buttons: trigger slices 1–8; hold R1 for slices 9–16. Hold L1 + face buttons for four momentary FX pads. Left stick browses samples; Back loads, Start plays/stops, L3 opens the FX chain and Guide quits.
 - Keyboard Q/W/E/R: momentary FX pads. F opens the six-slot FX page; S opens the one-lane 16-step sequencer; C opens the waveform slice editor. In FX view, [ / ] select a slot, E changes its effect, T bypasses it, comma/period change slot mix and W/V change master wet. In the sequencer, arrows select steps/slices, Enter toggles a step, R ratchets, P changes probability and Z/X changes pitch.
 
-MIDI input auto-detects the first `/dev/snd/midiC*D*` device on Linux; set `CHOPPAH_MIDI_DEVICE` to choose a specific raw-MIDI device. The native BOY runtime owns its UI, controls, audio, sample browser, slice editor, sequencer, FX chain and session persistence. The CHOPPAH SDK is the only shared engine implementation; no FM-1 runtime or simulator is linked.
+MIDI input auto-detects the first `/dev/snd/midiC*D*` device on Linux; set `CHOPPAH_MIDI_DEVICE` to choose a specific raw-MIDI device. Recordings are written as 44.1 kHz stereo 16-bit WAV files in `data/recording-*.wav`; the app shows a REC indicator while capturing. The native BOY runtime owns its UI, controls, audio, sample browser, slice editor, sequencer, FX chain, recording and session persistence. The CHOPPAH SDK is the only shared engine implementation; no FM-1 runtime or simulator is linked.
 
 ## Licensing
 
