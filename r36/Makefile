@@ -44,7 +44,7 @@ BACKEND_STAMP := build/.engine-backend-$(ENGINE_BACKEND)
 SRC      := main.c input.c saves.c bank.c draw.c view.c editor.c menu.c
 WARN     := -Wall -Wno-unused-function -Wno-unused-parameter -Wno-unused-variable -Wno-sign-compare -Wno-missing-field-initializers
 
-.PHONY: host aarch64 sdk-aarch64-check port sd clean font
+.PHONY: host aarch64 sdk-aarch64-check sdk-aarch64-app-check port sd clean font
 
 font: $(GEN)/r36_font.h
 $(GEN)/r36_font.h: tools/gen_font.py
@@ -77,8 +77,15 @@ sdk-aarch64-check:
 	@command -v $(firstword $(ZIG)) >/dev/null 2>&1 || { echo "Install Zig or the ziglang Python package"; exit 2; }
 	@mkdir -p $(O2ARM)
 	@for f in $(O2SRC); do \
-	  $(ZIG) cc -target aarch64-linux-gnu -mcpu=cortex_a35 -O2 -std=c99 $(FWFLAGS) $(INC) -c $$f -o $(O2ARM)/$$(basename $$f .c).o || exit 1; \
+	  $(ZIG) cc -target aarch64-linux-gnu -mcpu=cortex_a35 -O2 -std=c99 $(FWFLAGS) $(INC) -c $f -o $(O2ARM)/$(basename $f .c).o || exit 1; \
 	done
+
+# Compile Boy's entire unity application translation unit for AArch64.
+# This checks app/UI call sites and the SDK context adapter, but does not link SDL2.
+sdk-aarch64-app-check:
+	@test "$(ENGINE_BACKEND)" = "sdk" || { echo "Use ENGINE_BACKEND=sdk"; exit 2; }
+	@command -v $(firstword $(ZIG)) >/dev/null 2>&1 || { echo "Install Zig or the ziglang Python package"; exit 2; }
+	$(ZIG) cc -target aarch64-linux-gnu.2.29 -mcpu=cortex_a35 -O2 -std=gnu99 $(WARN) $(FWFLAGS) $(INC) $(sdl2-config --cflags) -c main.c -o $(O2ARM)/boy-main.o
 port: build/choppah.aarch64
 	rm -rf build/port && mkdir -p build/port/choppah dist
 	cp port/choppah-boy.sh build/port/
