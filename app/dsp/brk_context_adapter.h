@@ -70,7 +70,7 @@ fail:
 #define brk_cut_busy() brk_cut_busy_ctx(ch_sdk_play)
 #define brk_get_break() brk_get_break_ctx(ch_sdk_play)
 #define brk_play(...) brk_play_ctx(ch_sdk_play, __VA_ARGS__)
-#define brk_reset(...) brk_reset_ctx(ch_sdk_play, __VA_ARGS__)
+#define brk_reset() brk_reset_ctx(ch_sdk_play)
 #define brk_tempo(...) brk_tempo_ctx(ch_sdk_play, __VA_ARGS__)
 #define brk_get_tempo() brk_get_tempo_ctx(ch_sdk_play)
 #define brk_pitch(...) brk_pitch_ctx(ch_sdk_play, __VA_ARGS__)
