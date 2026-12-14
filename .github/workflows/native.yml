@@ -85,10 +85,10 @@ jobs:
           from PIL import Image
           import re
           image_dir = Path("docs/imgs")
-          manifest = Path("r36/build/screenshot-samples/screens.tsv")
+          manifest = image_dir / "screens.tsv"
           entries = []
           for line in manifest.read_text().splitlines():
-              slug, title = line.split("\\t", 1)
+              slug, title = line.split("\t", 1)
               bmp = image_dir / f"{slug}.bmp"
               if not bmp.is_file():
                   raise SystemExit(f"registered screen was not captured: {slug}")
