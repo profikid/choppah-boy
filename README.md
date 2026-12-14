@@ -24,7 +24,7 @@ Put WAV breaks in `r36/samples/`. SDL2 decodes supported WAV formats and BOY con
 - - / =: tempo down/up.
 - Escape: quit.
 - Controller D-pad + face buttons: trigger slices 1–8; hold R1 for slices 9–16. Hold L1 + face buttons for four momentary FX pads. Left stick browses samples; Back loads, Start plays/stops, L3 opens the FX chain and Guide quits.
-- Keyboard Q/W/E/R: momentary FX pads. F opens the six-slot FX page; [ / ] select a slot, E changes its effect, T bypasses it, comma/period change slot mix and W/S change master wet.
+- Keyboard Q/W/E/R: momentary FX pads. F opens the six-slot FX page; S opens the one-lane 16-step sequencer. In FX view, [ / ] select a slot, E changes its effect, T bypasses it, comma/period change slot mix and W/V change master wet. In the sequencer, arrows select steps/slices, Enter toggles a step, R ratchets, P changes probability and Z/X changes pitch.
 
 This is the native-runtime migration baseline. The SDK-backed playback path and native application shell are in place; FX UI, sequencer, editor, MIDI, saves and the remaining instrument workflows are being ported incrementally. No legacy runtime is kept as a fallback.
 
