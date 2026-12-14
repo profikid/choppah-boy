@@ -1,6 +1,6 @@
 # CHOPPAH BOY 0.6 — native runtime
 
-CHOPPAH BOY is a native SDL2 / PortMaster breakbeat instrument. It no longer embeds the FM-1 firmware, imports fm1-base, or simulates FM-1 hardware. Playback and FX run through caller-owned contexts from the CHOPPAH SDK.
+CHOPPAH BOY is a native SDL2 / PortMaster breakbeat instrument. It no longer embeds firmware, imports fm1-base, or simulates device hardware. Playback and FX run through caller-owned contexts from the CHOPPAH SDK.
 
 ## Current native baseline
 
@@ -20,7 +20,7 @@ mkdir -p samples
 ./build/choppah.host ./samples
 ```
 
-Put mono/stereo 16-bit PCM WAV files in `samples/`. Controls: arrows browse, Enter loads, Space plays/stops, 1–8 trigger slices, +/- changes tempo, Escape quits.
+Put mono/stereo 16-bit PCM WAV files in `samples/`. Controls: arrows browse, Enter loads, Space plays/stops, 1–8 trigger slices (release to stop), +/- changes tempo, Escape quits. On a controller, D-pad + face buttons trigger slices 1–8; hold R1 for slices 9–16; Back loads, Start plays/stops.
 
 ## PortMaster
 
