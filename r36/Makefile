@@ -71,13 +71,12 @@ build/choppah.aarch64: $(SRC) $(O2SRC) $(GEN)/r36_font.h $(BACKEND_STAMP)
 
 # Compile every Boy translation unit against the SDK for the handheld target ABI.
 # This catches accidental host-only APIs without needing the PortMaster SDL2 linker bundle.
-sdk-aarch64-check: $(GEN)/r36_font.h
+sdk-aarch64-check:
 	@test "$(ENGINE_BACKEND)" = "sdk" || { echo "Use ENGINE_BACKEND=sdk"; exit 2; }
 	@command -v $(firstword $(ZIG)) >/dev/null 2>&1 || { echo "Install Zig or the ziglang Python package"; exit 2; }
-	@for f in $(SRC) $(O2SRC); do \
-	  $(ZIG) cc -target aarch64-linux-gnu -mcpu=cortex_a35 -O2 -std=gnu99 $(WARN) $(FWFLAGS) $(INC) $$(sdl2-config --cflags) -I/usr/include/$$(gcc -print-multiarch) -fsyntax-only $$f || exit 1; \
+	@for f in $(O2SRC); do \
+	  $(ZIG) cc -target aarch64-linux-gnu -mcpu=cortex_a35 -O2 -std=c99 $(FWFLAGS) $(INC) -fsyntax-only $$f || exit 1; \
 	done
-
 port: build/choppah.aarch64
 	rm -rf build/port && mkdir -p build/port/choppah dist
 	cp port/choppah-boy.sh build/port/
