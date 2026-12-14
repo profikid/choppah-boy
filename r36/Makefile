@@ -66,7 +66,7 @@ build/sdk-native-smoke: sdk_native_smoke.c $(SDK_SRC)
 port: build/choppah.aarch64
 	rm -rf build/port && mkdir -p build/port/choppah dist
 	cp port/choppah-boy.sh build/port/
-	cp build/choppah.aarch64 port/choppah/CONTROLS.md port/choppah/CREDITS.txt build/port/choppah/
+	cp build/choppah.aarch64 port/choppah/CONTROLS.md port/choppah/CREDITS.txt port/choppah/port.json build/port/choppah/
 	cp $(ROOT)/LICENSE build/port/choppah/LICENSE-CHOPPAH-MPL2.txt
 	mkdir -p build/port/choppah/samples
 	chmod 755 build/port/choppah-boy.sh build/port/choppah/choppah.aarch64
