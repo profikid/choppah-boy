@@ -1,13 +1,17 @@
 # CHOPPAH BOY 0.6 — native runtime
 
-CHOPPAH BOY is a standalone SDL2 / PortMaster breakbeat instrument. The application owns its display, input, audio device, sample loading and storage. Playback and FX run through caller-owned contexts from the CHOPPAH SDK.
+CHOPPAH BOY is a standalone SDL2 / PortMaster breakbeat instrument. The application owns its display, input, audio device, sample loading, editing and storage. Playback, sequencing and FX run through caller-owned contexts from the CHOPPAH SDK.
 
-## Current native baseline
+## Native features
 
 - Native SDL2 window, renderer, audio callback and game-controller event handling.
-- Caller-owned SDK playback and FX contexts; the legacy singleton API and singleton storage are excluded from the build.
-- Native WAV sample browser using SDL2 decoding and conversion to mono 44.1 kHz engine PCM.
-- Sixteen-slice break setup, transport, tempo control and slice triggering.
+- Caller-owned SDK playback and FX contexts; legacy singleton APIs are excluded from the build.
+- WAV sample browser using SDL2 decoding and conversion to mono 44.1 kHz engine PCM.
+- Sixteen playable slices and a native waveform editor for the 15 internal cut boundaries.
+- Six-slot FX chain, four momentary performance FX pads and per-slot controls.
+- Native one-lane 16-step sequencer with slice, ratchet, probability and pitch per step.
+- BPM and transport controls.
+- Versioned session persistence for the loaded sample, custom slice boundaries, sequencer, BPM and FX state. Writes are atomic and restored values are validated.
 - Desktop build, AArch64 cross-build and PortMaster packaging targets.
 
 ## Build on desktop
@@ -20,7 +24,20 @@ mkdir -p samples
 ./build/choppah.host ./samples
 ```
 
-Put WAV files in `samples/`; SDL2 decodes supported formats and converts them to mono 44.1 kHz engine PCM. Controls: arrows browse, Enter loads, Space plays/stops, 1–8 trigger slices (release to stop), +/- changes tempo, Escape quits. On a controller, D-pad + face buttons trigger slices 1–8; hold R1 for slices 9–16; hold L1 + face buttons for four momentary FX pads. Left stick browses, Back loads, Start plays/stops, L3 opens the FX chain, Guide quits. Keyboard Q/W/E/R are FX pads; F opens the FX page; S opens the one-lane 16-step sequencer. In FX view, [ / ] select slots, E cycles effect, T bypasses, comma/period adjust mix and W/V adjust master wet. In the sequencer, arrows select steps/slices, Enter toggles, R ratchets, P changes probability and Z/X changes pitch. R3 opens the sequencer.
+Put WAV files in `samples/`; SDL2 decodes supported formats and converts them to mono 44.1 kHz engine PCM.
+
+## Controls
+
+- Arrows: browse samples; Enter: load selected sample.
+- Space: play/stop; - / =: tempo down/up; Escape: quit.
+- 1–8: trigger slices; release to stop the held slice.
+- Q/W/E/R: momentary FX pads.
+- F: FX chain; [ / ] select slot, E changes effect, T bypasses, comma/period adjust slot mix, W/V adjust master wet.
+- S: one-lane sequencer; arrows select steps/slices, Enter toggles, R ratchets, P changes probability, Z/X changes pitch.
+- C: waveform slice editor; left/right select a cut point, up/down move it, Page Up/Down fine-adjust.
+- F5 saves and F9 restores the session; session state is also saved on exit and restored at startup.
+
+On a controller, D-pad + face buttons trigger slices 1–8; hold R1 for slices 9–16; hold L1 + face buttons for FX pads. Left stick browses, Back loads, Start plays/stops, L3 opens FX, R3 opens the sequencer and Guide quits. In the slice editor, D-pad selects/moves cut points; hold R1 for fine movement.
 
 ## PortMaster
 
@@ -31,8 +48,8 @@ make aarch64 CROSS=/path/to/cross
 make port CROSS=/path/to/cross
 ```
 
-The archive contains the native BOY executable, launcher, controls and credits. It does not package external firmware or simulator files.
+The launcher supplies `CHOPPAH_SAMPLES` and `CHOPPAH_DATA`; the native application honors both. The archive contains the native BOY executable, launcher, controls and credits. It does not package external firmware or simulator files.
 
-## Migration status
+## Remaining native work
 
-This is the first native runtime baseline, not full feature parity. FX controls/pads, sequencer, MIDI, sample packs/codecs, editor, recorder, saves, mappings and the full performance UI are being ported as native BOY modules. They will not be reintroduced through external firmware imports or a simulator.
+MIDI input/clock, sample-pack import and additional codecs, recording, mappings and expanded performance workflows remain to be implemented as native BOY modules. They must use the CHOPPAH SDK and native SDL2/PortMaster interfaces; no FM-1 firmware or simulator is an allowed dependency.
