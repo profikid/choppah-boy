@@ -274,7 +274,7 @@ static void draw(void){
  if(seq_page){
   fill_rect(0,0,w,76*scale,42,34,30);fill_rect(20*scale,18*scale,9*scale,30*scale,230,164,70);
   draw_text(40*scale,18*scale,"STEP SEQUENCER",3*scale,244,222,190);
-  snprintf(line,sizeof line,"BPM %.1f",bpm);draw_text(w-120*scale,20*scale,line,2*scale,230,164,70);draw_record_badge(w,scale);
+  snprintf(line,sizeof line,"BPM %.1f",bpm);draw_text(w-120*scale,20*scale,line,2*scale,230,164,70);draw_record_badge(w,scale);draw_record_badge(w,scale);
   draw_text(24*scale,100*scale,"ONE LANE  16 STEPS",2*scale,191,151,108);
   brk_step_t steps[BRK_STEPS_PER_BAR];SDL_LockMutex(lock);for(unsigned i=0;i<BRK_STEPS_PER_BAR;i++)brk_step_get_ctx(engine,i,&steps[i]);SDL_UnlockMutex(lock);
   int left=20*scale,gap=2*scale,cw=(w-40*scale-15*gap)/16,top=150*scale,ch=110*scale;
