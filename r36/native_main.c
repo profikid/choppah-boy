@@ -7,6 +7,8 @@
 #include <choppah/engine/brk_context.h>
 #include <choppah/engine/brk_fx.h>
 #include <stdint.h>
+#include <limits.h>
+#include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -21,7 +23,7 @@ static SDL_Window *win;
 static SDL_Renderer *ren;
 static SDL_AudioDeviceID audio;
 static SDL_GameController *controller;
-static int upper_slices;
+static int upper_slices, axis_x, axis_y;
 static SDL_mutex *lock;
 static brk_engine_context_t *engine;
 static brk_fx_context_t *fx;
@@ -36,37 +38,51 @@ static int running=1, playing;
 
 static void message(const char *s){snprintf(status,sizeof status,"%s",s);}
 static int suffix(const char *s,const char *x){size_t a=strlen(s),b=strlen(x);return a>=b&&!strcasecmp(s+a-b,x);}
+static int compare_files(const void *a,const void *b)
+{
+ const sample_file_t *x=(const sample_file_t*)a,*y=(const sample_file_t*)b;
+ return strcasecmp(x->name,y->name);
+}
 static void scan(void){
  DIR *d=opendir(sample_dir);struct dirent *e;nfiles=0;
- if(!d){message("Create ./samples and add PCM WAV files");return;}
+ if(!d){message("Create ./samples and add WAV files");return;}
  while((e=readdir(d))&&nfiles<MAX_FILES){if(e->d_name[0]=='.'||!suffix(e->d_name,".wav"))continue;
   snprintf(files[nfiles].name,sizeof files[nfiles].name,"%s",e->d_name);
   snprintf(files[nfiles].path,sizeof files[nfiles].path,"%s/%s",sample_dir,e->d_name);nfiles++;}
- closedir(d);selected=0;message(nfiles?"Choose a WAV and press A / Enter":"No WAV files found in ./samples");
+ closedir(d);qsort(files,nfiles,sizeof files[0],compare_files);selected=0;
+ message(nfiles?"Choose a WAV and press A / Enter":"No WAV files found in ./samples");
 }
-static uint16_t u16(const uint8_t*p){return (uint16_t)(p[0]|(uint16_t)p[1]<<8);}
-static uint32_t u32(const uint8_t*p){return (uint32_t)p[0]|(uint32_t)p[1]<<8|(uint32_t)p[2]<<16|(uint32_t)p[3]<<24;}
-/* Native reader: uncompressed mono/stereo 16-bit PCM WAV. */
+/* SDL decodes supported WAV encodings; convert once to the engine's mono 44.1 kHz PCM format. */
 static int load_wav(const char *path){
- FILE*f=fopen(path,"rb");uint8_t h[12],c[8],fmt[40];uint16_t form=0,ch=0,bits=0,align=0;uint32_t rate=0,bytes=0;long data=-1;
- if(!f){message("Cannot open sample");return -1;}
- if(fread(h,1,12,f)!=12||memcmp(h,"RIFF",4)||memcmp(h+8,"WAVE",4))goto bad;
- while(fread(c,1,8,f)==8){uint32_t n=u32(c+4);long at=ftell(f);
-  if(!memcmp(c,"fmt ",4)){size_t z=n<sizeof fmt?n:sizeof fmt;if(z<16||fread(fmt,1,z,f)!=z)goto bad;form=u16(fmt);ch=u16(fmt+2);rate=u32(fmt+4);align=u16(fmt+12);bits=u16(fmt+14);}
-  else if(!memcmp(c,"data",4)){data=at;bytes=n;break;}
-  if(fseek(f,at+(long)n+(n&1u),SEEK_SET))goto bad;
+ SDL_AudioSpec source, target;Uint8 *source_data=NULL,*converted=NULL;Uint32 source_bytes=0;SDL_AudioCVT cvt;
+ if(!SDL_LoadWAV(path,&source,&source_data,&source_bytes)){message(SDL_GetError());return -1;}
+ SDL_zero(target);target.freq=44100;target.format=AUDIO_S16SYS;target.channels=1;
+ int needed=SDL_BuildAudioCVT(&cvt,source.format,source.channels,source.freq,target.format,target.channels,target.freq);
+ if(needed<0){SDL_FreeWAV(source_data);message("Unsupported WAV encoding");return -1;}
+ Uint8 *audio_data=source_data;Uint32 audio_bytes=source_bytes;
+ if(needed>0){
+  if(source_bytes>(Uint32)(INT_MAX/(cvt.len_mult?cvt.len_mult:1))){SDL_FreeWAV(source_data);message("WAV is too large");return -1;}
+  cvt.len=(int)source_bytes;cvt.buf=(Uint8*)SDL_malloc((size_t)source_bytes*(size_t)cvt.len_mult);
+  if(!cvt.buf){SDL_FreeWAV(source_data);message("WAV conversion allocation failed");return -1;}
+  memcpy(cvt.buf,source_data,source_bytes);
+  if(SDL_ConvertAudio(&cvt)<0){SDL_free(cvt.buf);SDL_FreeWAV(source_data);message("WAV conversion failed");return -1;}
+  converted=cvt.buf;audio_data=converted;audio_bytes=(Uint32)cvt.len_cvt;
  }
- if(form!=1||(ch!=1&&ch!=2)||bits!=16||!rate||align!=ch*2||data<0||bytes<align)goto bad;
- uint32_t frames=bytes/align;int16_t*src=malloc((size_t)frames*ch*2),*mono=malloc((size_t)frames*2);
- if(!src||!mono||fseek(f,data,SEEK_SET)||fread(src,2,(size_t)frames*ch,f)!=(size_t)frames*ch){free(src);free(mono);fclose(f);message("WAV read/allocation failed");return -1;}
- for(uint32_t i=0;i<frames;i++)mono[i]=ch==1?src[i]:(int16_t)(((int32_t)src[i*2]+src[i*2+1])/2);
- free(src);fclose(f);free(pcm);pcm=mono;memset(&bank,0,sizeof bank);
- bank.pcm=pcm;bank.len=frames;bank.rate=rate;bank.bpm_x100=(uint32_t)(bpm*100);bank.bars=2;bank.nslices=16;
- for(uint32_t i=0;i<=16;i++)bank.slice[i]=(uint32_t)((uint64_t)frames*i/16u);
+ uint32_t frames=audio_bytes/sizeof(int16_t);
+ if(frames<16u){if(converted)SDL_free(converted);SDL_FreeWAV(source_data);message("WAV is too short");return -1;}
+ int16_t *next=(int16_t*)malloc((size_t)frames*sizeof(int16_t));
+ if(!next){if(converted)SDL_free(converted);SDL_FreeWAV(source_data);message("Sample memory allocation failed");return -1;}
+ memcpy(next,audio_data,(size_t)frames*sizeof(int16_t));
+ if(converted)SDL_free(converted);SDL_FreeWAV(source_data);
+ int16_t *old_pcm=pcm;pcm=next;memset(&bank,0,sizeof bank);
+ bank.pcm=pcm;bank.len=frames;bank.rate=44100u;bank.bpm_x100=(uint32_t)(bpm*100.0f);
+ float bars_f=((float)frames*bpm)/(44100.0f*240.0f);
+ uint32_t bars=(uint32_t)(bars_f+0.5f);if(bars<1u)bars=1u;if(bars>4u)bars=4u;bank.bars=bars;
+ bank.nslices=16u;for(uint32_t i=0;i<=16u;i++)bank.slice[i]=(uint32_t)(((uint64_t)frames*i)/16u);
  const char*n=strrchr(path,'/');n=n?n+1:path;snprintf(bank.name,sizeof bank.name,"%.12s",n);
  SDL_LockMutex(lock);brk_set_break_ctx(engine,&bank);brk_tempo_ctx(engine,bpm);SDL_UnlockMutex(lock);
+ free(old_pcm);
  snprintf(status,sizeof status,"Loaded %.120s",n);return 0;
-bad:fclose(f);message("Unsupported WAV: use mono/stereo 16-bit PCM");return -1;
 }
 static void audio_cb(void*u,Uint8*stream,int bytes){
  (void)u;int16_t*out=(int16_t*)stream;unsigned frames=(unsigned)bytes/4,done=0;
@@ -75,22 +91,82 @@ static void audio_cb(void*u,Uint8*stream,int bytes){
   for(unsigned i=0;i<n;i++){float a=l[i],b=r[i];if(a>1)a=1;if(a< -1)a=-1;if(b>1)b=1;if(b< -1)b=-1;out[(done+i)*2]=(int16_t)(a*32767);out[(done+i)*2+1]=(int16_t)(b*32767);}done+=n;
  }
 }
+/* Compact built-in 3x5 font keeps the handheld UI independent of optional SDL_ttf packages. */
+static const uint8_t font3x5[36][5]={
+ {7,5,5,5,7},{2,6,2,2,7},{6,1,7,4,7},{6,1,3,1,6},{5,5,7,1,1},
+ {7,4,6,1,6},{3,4,7,5,7},{7,1,2,2,2},{7,5,7,5,7},{7,5,7,1,6},
+ {2,5,7,5,5},{6,5,6,5,6},{3,4,4,4,3},{6,5,5,5,6},{7,4,6,4,7},
+ {7,4,6,4,4},{3,4,5,5,3},{5,5,7,5,5},{7,2,2,2,7},{1,1,1,5,2},
+ {5,5,6,5,5},{4,4,4,4,7},{5,7,7,5,5},{5,7,7,7,5},{2,5,5,5,2},
+ {6,5,6,4,4},{2,5,5,3,1},{6,5,6,5,5},{3,4,2,1,6},{7,2,2,2,2},
+ {5,5,5,5,7},{5,5,5,5,2},{5,5,7,7,5},{5,5,2,5,5},{5,5,2,2,2},{7,1,2,4,7}
+};
+static void draw_text(int x,int y,const char *text,int scale,Uint8 r,Uint8 g,Uint8 b){
+ SDL_SetRenderDrawColor(ren,r,g,b,255);
+ for(const unsigned char*p=(const unsigned char*)text;*p;p++){
+  unsigned char ch=(unsigned char)toupper(*p);int index=-1;uint8_t special[5]={0,0,0,0,0};const uint8_t*rows=special;
+  if(ch>='0'&&ch<='9')index=ch-'0';else if(ch>='A'&&ch<='Z')index=10+ch-'A';
+  if(index>=0)rows=font3x5[index];
+  else if(ch=='.'){special[4]=2;}else if(ch=='-'){special[2]=7;}else if(ch==':'){special[1]=2;special[3]=2;}
+  else if(ch=='/'){special[0]=1;special[1]=1;special[2]=2;special[3]=4;special[4]=4;}
+  else if(ch=='_'){special[4]=7;}else if(ch=='+'){special[1]=2;special[2]=7;special[3]=2;}
+  if(ch!=' ')for(int row=0;row<5;row++)for(int col=0;col<3;col++)if(rows[row]&(1u<<(2-col))){SDL_Rect q={x+col*scale,y+row*scale,scale,scale};SDL_RenderFillRect(ren,&q);}
+  x+=4*scale;
+ }
+}
+static void fill_rect(int x,int y,int w,int h,Uint8 r,Uint8 g,Uint8 b){
+ SDL_SetRenderDrawColor(ren,r,g,b,255);SDL_Rect q={x,y,w,h};SDL_RenderFillRect(ren,&q);
+}
 static void draw(void){
- int w,h;char title[320];brk_status_t state;SDL_LockMutex(lock);brk_status_ctx(engine,&state);SDL_UnlockMutex(lock);
- if(nfiles)snprintf(title,sizeof title,"CHOPPAH BOY | %s | %.1f BPM | %s",files[selected].name,bpm,status);else snprintf(title,sizeof title,"CHOPPAH BOY | %.1f BPM | %s",bpm,status);SDL_SetWindowTitle(win,title);
- SDL_GetRendererOutputSize(ren,&w,&h);SDL_SetRenderDrawColor(ren,22,19,18,255);SDL_RenderClear(ren);
- SDL_SetRenderDrawColor(ren,42,34,30,255);SDL_Rect head={0,0,w,64};SDL_RenderFillRect(ren,&head);
- SDL_SetRenderDrawColor(ren,230,164,70,255);SDL_Rect mark={22,22,12,20};SDL_RenderFillRect(ren,&mark);
- int m=24,g=8,c=(w-2*m-3*g)/4,top=h/3;
- for(int i=0;i<16;i++){SDL_Rect q={m+(i%4)*(c+g),top+(i/4)*(c/2+g),c,c/2};SDL_SetRenderDrawColor(ren,i==state.slice?230:70,i==state.slice?164:78,i==state.slice?70:72,255);SDL_RenderFillRect(ren,&q);}
+ int w,h;char title[320],line[64];brk_status_t state;
+ SDL_LockMutex(lock);brk_status_ctx(engine,&state);SDL_UnlockMutex(lock);
+ if(nfiles)snprintf(title,sizeof title,"CHOPPAH BOY | %s | %.1f BPM | %s",files[selected].name,bpm,status);
+ else snprintf(title,sizeof title,"CHOPPAH BOY | %.1f BPM | %s",bpm,status);
+ SDL_SetWindowTitle(win,title);
+ SDL_GetRendererOutputSize(ren,&w,&h);int scale=w/360;if(scale<1)scale=1;if(scale>3)scale=3;
+ SDL_SetRenderDrawColor(ren,22,19,18,255);SDL_RenderClear(ren);
+ fill_rect(0,0,w,76*scale,42,34,30);
+ fill_rect(20*scale,18*scale,9*scale,30*scale,230,164,70);
+ draw_text(40*scale,18*scale,"CHOPPAH BOY",3*scale,244,222,190);
+ snprintf(line,sizeof line,"BPM %.1f",bpm);draw_text(w-120*scale,20*scale,line,2*scale,230,164,70);
+ draw_text(24*scale,88*scale,"SAMPLES",2*scale,191,151,108);
+ int list_x=20*scale,list_y=110*scale,list_w=w*35/100,list_h=h-164*scale;
+ fill_rect(list_x,list_y,list_w,list_h,32,28,26);
+ int row_h=22*scale,visible=(list_h-12*scale)/row_h;if(visible<1)visible=1;
+ unsigned first=selected>= (unsigned)visible?selected-(unsigned)visible+1u:0u;
+ for(int row=0;row<visible&&first+(unsigned)row<nfiles;row++){
+  unsigned ix=first+(unsigned)row;int y=list_y+6*scale+row*row_h;
+  if(ix==selected)fill_rect(list_x+4*scale,y-2*scale,list_w-8*scale,row_h,88,54,39);
+  char name[48];snprintf(name,sizeof name,"%.30s",files[ix].name);
+  draw_text(list_x+10*scale,y,name,scale,ix==selected?255:180,ix==selected?210:178,ix==selected?142:166);
+ }
+ int grid_x=list_x+list_w+20*scale,grid_y=110*scale,gap=8*scale;
+ int grid_w=w-grid_x-20*scale,grid_h=h-190*scale;
+ int cw=(grid_w-3*gap)/4,ch=(grid_h-3*gap)/4;
+ draw_text(grid_x,88*scale,"BREAK SLICES",2*scale,191,151,108);
+ for(int i=0;i<16;i++){
+  int x=grid_x+(i%4)*(cw+gap),y=grid_y+(i/4)*(ch+gap);
+  int active=state.slice==i;
+  fill_rect(x,y,cw,ch,active?190:67,active?112:73,active?54:68);
+  snprintf(line,sizeof line,"%02d",i+1);draw_text(x+10*scale,y+10*scale,line,3*scale,active?255:210,active?226:194,active?170:154);
+ }
+ if(bank.pcm&&bank.len){
+  float p=state.pos/(float)bank.len;if(p<0)p=0;if(p>1)p=1;
+  fill_rect(grid_x,grid_y+grid_h+8*scale,grid_w,4*scale,62,52,46);
+  fill_rect(grid_x,grid_y+grid_h+8*scale,(int)(grid_w*p),4*scale,230,164,70);
+ }
+ fill_rect(0,h-48*scale,w,48*scale,42,34,30);
+ draw_text(20*scale,h-38*scale,status,scale,236,207,164);
+ draw_text(w/2,h-18*scale,"START PLAY  BACK LOAD  R1 BANK  GUIDE QUIT",scale,165,148,125);
  SDL_RenderPresent(ren);
 }
 static void slice_action(int slice,int down){SDL_LockMutex(lock);brk_key_ctx(engine,slice,down);SDL_UnlockMutex(lock);}
+static void browse(int direction){if(!nfiles)return;selected=(selected+nfiles+(direction>0?1:nfiles-1))%nfiles;snprintf(status,sizeof status,"Sample %u/%u: %.110s",selected+1,nfiles,files[selected].name);}
 static void action(SDL_Keycode k){
  if(k==SDLK_ESCAPE||k==SDLK_q)running=0;
  else if(k==SDLK_SPACE){playing=!playing;SDL_LockMutex(lock);brk_play_ctx(engine,playing);SDL_UnlockMutex(lock);message(playing?"Playing":"Stopped");}
- else if(k==SDLK_LEFT||k==SDLK_UP){if(nfiles)selected=(selected+nfiles-1)%nfiles;}
- else if(k==SDLK_RIGHT||k==SDLK_DOWN){if(nfiles)selected=(selected+1)%nfiles;}
+ else if(k==SDLK_LEFT||k==SDLK_UP){browse(-1);}
+ else if(k==SDLK_RIGHT||k==SDLK_DOWN){browse(1);}
  else if(k==SDLK_RETURN||k==SDLK_z){if(nfiles)load_wav(files[selected].path);}
  else if(k>=SDLK_1&&k<=SDLK_8){slice_action((int)(k-SDLK_1),1);}
  else if(k==SDLK_MINUS||k==SDLK_EQUALS){bpm+=k==SDLK_EQUALS?1:-1;if(bpm<60)bpm=60;if(bpm>200)bpm=200;SDL_LockMutex(lock);brk_tempo_ctx(engine,bpm);brk_fx_tempo_ctx(fx,bpm);SDL_UnlockMutex(lock);}
@@ -109,6 +185,6 @@ int main(int argc,char**argv){
  SDL_AudioSpec want,have;SDL_zero(want);want.freq=44100;want.format=AUDIO_S16SYS;want.channels=2;want.samples=512;want.callback=audio_cb;
  audio=SDL_OpenAudioDevice(NULL,0,&want,&have,0);if(!audio){fprintf(stderr,"audio: %s\n",SDL_GetError());return 1;}
  scan();SDL_PauseAudioDevice(audio,0);
- while(running){SDL_Event e;while(SDL_PollEvent(&e)){if(e.type==SDL_QUIT)running=0;else if(e.type==SDL_KEYDOWN&&!e.key.repeat)action(e.key.keysym.sym);else if(e.type==SDL_KEYUP&&e.key.keysym.sym>=SDLK_1&&e.key.keysym.sym<=SDLK_8)slice_action((int)(e.key.keysym.sym-SDLK_1),0);else if(e.type==SDL_CONTROLLERBUTTONDOWN||e.type==SDL_CONTROLLERBUTTONUP){int down=e.type==SDL_CONTROLLERBUTTONDOWN;switch(e.cbutton.button){case SDL_CONTROLLER_BUTTON_RIGHTSHOULDER:upper_slices=down;break;case SDL_CONTROLLER_BUTTON_START:if(down)action(SDLK_SPACE);break;case SDL_CONTROLLER_BUTTON_BACK:if(down)action(SDLK_RETURN);break;case SDL_CONTROLLER_BUTTON_B:slice_action((upper_slices?8:0)+7,down);break;case SDL_CONTROLLER_BUTTON_DPAD_LEFT:slice_action((upper_slices?8:0)+0,down);break;case SDL_CONTROLLER_BUTTON_DPAD_UP:slice_action((upper_slices?8:0)+1,down);break;case SDL_CONTROLLER_BUTTON_DPAD_RIGHT:slice_action((upper_slices?8:0)+2,down);break;case SDL_CONTROLLER_BUTTON_DPAD_DOWN:slice_action((upper_slices?8:0)+3,down);break;case SDL_CONTROLLER_BUTTON_Y:slice_action((upper_slices?8:0)+4,down);break;case SDL_CONTROLLER_BUTTON_X:slice_action((upper_slices?8:0)+5,down);break;case SDL_CONTROLLER_BUTTON_A:slice_action((upper_slices?8:0)+6,down);break;}}}draw();SDL_Delay(8);if(smoke)running=0;}
+ while(running){SDL_Event e;while(SDL_PollEvent(&e)){if(e.type==SDL_QUIT)running=0;else if(e.type==SDL_KEYDOWN&&!e.key.repeat)action(e.key.keysym.sym);else if(e.type==SDL_KEYUP&&e.key.keysym.sym>=SDLK_1&&e.key.keysym.sym<=SDLK_8)slice_action((int)(e.key.keysym.sym-SDLK_1),0);else if(e.type==SDL_CONTROLLERBUTTONDOWN||e.type==SDL_CONTROLLERBUTTONUP){int down=e.type==SDL_CONTROLLERBUTTONDOWN;switch(e.cbutton.button){case SDL_CONTROLLER_BUTTON_RIGHTSHOULDER:upper_slices=down;break;case SDL_CONTROLLER_BUTTON_START:if(down)action(SDLK_SPACE);break;case SDL_CONTROLLER_BUTTON_GUIDE:if(down)action(SDLK_ESCAPE);break;case SDL_CONTROLLER_BUTTON_BACK:if(down)action(SDLK_RETURN);break;case SDL_CONTROLLER_BUTTON_B:slice_action((upper_slices?8:0)+7,down);break;case SDL_CONTROLLER_BUTTON_DPAD_LEFT:slice_action((upper_slices?8:0)+0,down);break;case SDL_CONTROLLER_BUTTON_DPAD_UP:slice_action((upper_slices?8:0)+1,down);break;case SDL_CONTROLLER_BUTTON_DPAD_RIGHT:slice_action((upper_slices?8:0)+2,down);break;case SDL_CONTROLLER_BUTTON_DPAD_DOWN:slice_action((upper_slices?8:0)+3,down);break;case SDL_CONTROLLER_BUTTON_Y:slice_action((upper_slices?8:0)+4,down);break;case SDL_CONTROLLER_BUTTON_X:slice_action((upper_slices?8:0)+5,down);break;case SDL_CONTROLLER_BUTTON_A:slice_action((upper_slices?8:0)+6,down);break;}}else if(e.type==SDL_CONTROLLERAXISMOTION){if(e.caxis.axis==SDL_CONTROLLER_AXIS_LEFTX){int v=e.caxis.value;if(v>16000&&axis_x<=16000)browse(1);else if(v< -16000&&axis_x>=-16000)browse(-1);axis_x=v;}else if(e.caxis.axis==SDL_CONTROLLER_AXIS_LEFTY){int v=e.caxis.value;if(v>16000&&axis_y<=16000)browse(1);else if(v< -16000&&axis_y>=-16000)browse(-1);axis_y=v;}}}draw();SDL_Delay(8);if(smoke)running=0;}
  SDL_Delay(30);SDL_PauseAudioDevice(audio,1);SDL_CloseAudioDevice(audio);if(controller)SDL_GameControllerClose(controller);SDL_DestroyRenderer(ren);SDL_DestroyWindow(win);SDL_DestroyMutex(lock);SDL_Quit();free(pcm);free(engine_mem);free(fx_mem);return 0;
 }

@@ -6,7 +6,7 @@ CHOPPAH BOY is a standalone SDL2 / PortMaster breakbeat instrument. The applicat
 
 - Native SDL2 window, renderer, audio callback and game-controller event handling.
 - Caller-owned SDK playback and FX contexts; the legacy singleton API and singleton storage are excluded from the build.
-- Native PCM WAV sample browser (mono/stereo, 16-bit PCM).
+- Native WAV sample browser using SDL2 decoding and conversion to mono 44.1 kHz engine PCM.
 - Sixteen-slice break setup, transport, tempo control and slice triggering.
 - Desktop build, AArch64 cross-build and PortMaster packaging targets.
 
@@ -20,7 +20,7 @@ mkdir -p samples
 ./build/choppah.host ./samples
 ```
 
-Put mono/stereo 16-bit PCM WAV files in `samples/`. Controls: arrows browse, Enter loads, Space plays/stops, 1–8 trigger slices (release to stop), +/- changes tempo, Escape quits. On a controller, D-pad + face buttons trigger slices 1–8; hold R1 for slices 9–16; Back loads, Start plays/stops.
+Put WAV files in `samples/`; SDL2 decodes supported formats and converts them to mono 44.1 kHz engine PCM. Controls: arrows browse, Enter loads, Space plays/stops, 1–8 trigger slices (release to stop), +/- changes tempo, Escape quits. On a controller, D-pad + face buttons trigger slices 1–8; hold R1 for slices 9–16; left stick browses, Back loads, Start plays/stops, Guide quits.
 
 ## PortMaster
 
