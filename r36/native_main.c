@@ -75,6 +75,11 @@ typedef struct {
 } boy_state_t;
 
 static void message(const char *s){snprintf(status,sizeof status,"%s",s);}
+static void *align_pointer(void *memory,size_t alignment){
+ uintptr_t address=(uintptr_t)memory;size_t remainder=(size_t)(address%alignment);
+ if(remainder)address+=alignment-remainder;
+ return (void*)address;
+}
 static int suffix(const char *s,const char *x){size_t a=strlen(s),b=strlen(x);return a>=b&&!strcasecmp(s+a-b,x);}
 static int compare_files(const void *a,const void *b)
 {
@@ -525,7 +530,7 @@ static void midi_poll(void){
  uint8_t bytes[128];
  ssize_t n=read(midi_fd,bytes,sizeof bytes);
  if(n>0){for(ssize_t i=0;i<n;i++)midi_byte(bytes[i]);return;}
- if(n<0&&errno!=EAGAIN&&errno!=EWOULDBLOCK&&errno!=EINTR){
+ if(n==0||(n<0&&errno!=EAGAIN&&errno!=EWOULDBLOCK&&errno!=EINTR)){
   close(midi_fd);midi_fd=-1;midi_release_notes();midi_clock_reset();message("MIDI disconnected");
  }
 }
@@ -619,10 +624,10 @@ int main(int argc,char**argv){
  if(env_data&&env_data[0]){path_len=snprintf(data_dir,sizeof data_dir,"%s",env_data);if(path_len<0||(size_t)path_len>=sizeof data_dir){fputs("data path too long\n",stderr);return 1;}}
  if(argc>1&&!smoke&&!scan_only&&!midi_smoke){path_len=snprintf(sample_dir,sizeof sample_dir,"%s",argv[1]);if(path_len<0||(size_t)path_len>=sizeof sample_dir){fputs("sample path too long\n",stderr);return 1;}}
  if(scan_only){scan();for(unsigned i=0;i<nfiles;i++)puts(files[i].name);return nfiles?0:1;}
- size_t eb=brk_engine_context_size(),ea=brk_engine_context_alignment(),fb=brk_fx_context_size();
- engine_mem=malloc(eb+ea);fx_mem=malloc(fb+8);fx_pool_mem=calloc(BRK_FX_POOL_ST,BRK_PAD_ST_BYTES);dub_mem=(int16_t*)calloc(65536u,sizeof(int16_t));if(!engine_mem||!fx_mem||!fx_pool_mem||!dub_mem){fputs("engine allocation failed\n",stderr);return 1;}
- uintptr_t ep=((uintptr_t)engine_mem+ea-1)&~(uintptr_t)(ea-1),fp=((uintptr_t)fx_mem+7)&~(uintptr_t)7;
- engine=brk_engine_context_init((void*)ep,eb);fx=brk_fx_context_init((void*)fp,fb);if(!engine||!fx){fputs("engine init failed\n",stderr);return 1;}
+ size_t eb=brk_engine_context_size(),ea=brk_engine_context_alignment(),fb=brk_fx_context_size(),fa=brk_fx_context_alignment();
+ if(!eb||!fb||!ea||!fa||eb>SIZE_MAX-(ea-1u)||fb>SIZE_MAX-(fa-1u)){fputs("invalid engine context layout\n",stderr);return 1;}
+ engine_mem=malloc(eb+ea-1u);fx_mem=malloc(fb+fa-1u);fx_pool_mem=calloc(BRK_FX_POOL_ST,BRK_PAD_ST_BYTES);dub_mem=(int16_t*)calloc(65536u,sizeof(int16_t));if(!engine_mem||!fx_mem||!fx_pool_mem||!dub_mem){fputs("engine allocation failed\n",stderr);return 1;}
+ engine=brk_engine_context_init(align_pointer(engine_mem,ea),eb);fx=brk_fx_context_init(align_pointer(fx_mem,fa),fb);if(!engine||!fx){fputs("engine init failed\n",stderr);return 1;}
  if(SDL_Init(SDL_INIT_VIDEO|SDL_INIT_AUDIO|SDL_INIT_GAMECONTROLLER|SDL_INIT_EVENTS)){fprintf(stderr,"SDL: %s\n",SDL_GetError());return 1;}
  lock=SDL_CreateMutex();fx_init();seq_init();
  if(midi_smoke){int ok=midi_self_test();puts(ok?"MIDI parser smoke passed":"MIDI parser smoke failed");SDL_DestroyMutex(lock);SDL_Quit();free(dub_mem);free(fx_pool_mem);free(engine_mem);free(fx_mem);return ok?0:1;}
