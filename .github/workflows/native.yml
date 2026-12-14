@@ -21,6 +21,12 @@ jobs:
       - name: Build native BOY
         working-directory: r36
         run: make clean host sdk-native-smoke
+      - name: Verify nested WAV pack discovery
+        working-directory: r36
+        run: |
+          mkdir -p build/sample-fixture/Breaks
+          touch build/sample-fixture/Breaks/test-break.wav
+          CHOPPAH_SAMPLES="$PWD/build/sample-fixture" ./build/choppah.host --scan-samples | grep -Fx "Breaks/test-break.wav"
       - name: Run headless startup smoke
         working-directory: r36
         env:
