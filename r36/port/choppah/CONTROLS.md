@@ -2,6 +2,12 @@
 
 CHOPPAH BOY is a native SDL2 application. It uses the handheld's SDL game-controller mapping directly.
 
+## FX chain and pads
+
+- Keyboard Q / W / E / R: hold one of four FX pads.
+- Press F (or click L3) to open the six-slot FX chain. Left/right selects a slot; E cycles its effect; T bypasses it; comma/period change slot mix; W/S change master wet.
+- Hold L1 and press Y/X/A/B for the four momentary FX pads. Release the face button to release its effect.
+
 ## Keyboard
 
 | Key | Action |
