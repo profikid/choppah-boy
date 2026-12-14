@@ -37,23 +37,27 @@ static brk_fxslot_t fx_ext[2], fx_pads[BRK_PAD_V];
 static brk_fxx_t fx_more[BRK_FX_SLOTS];
 static brk_mbc_t fx_mbc[BRK_FX_SLOTS];
 static unsigned fx_selected;
-static int fx_page, seq_page, lower_pads;
+static int fx_page, seq_page, slice_page, lower_pads;
+static unsigned slice_selected=1u;
 static unsigned seq_selected;
 static uint8_t pad_held[BRK_PAD_V];
 static brk_fxslot_t *fx_slot(unsigned slot);
 static int16_t *pcm;
+#define WAVE_BINS 512u
+static uint16_t wave_peak[WAVE_BINS];
 static brk_break_t bank;
 static sample_file_t files[MAX_FILES];
 static unsigned nfiles, selected;
 static char sample_dir[PATH_CAP]="samples", data_dir[PATH_CAP]="data", status[160]="Add WAV files to ./samples";
 static float bpm=120.0f;
 static int running=1, playing;
-#define BOY_STATE_VERSION 1u
+#define BOY_STATE_VERSION 2u
 typedef struct {
  char magic[8];
  uint32_t version;
  float bpm;
  char sample_name[256];
+ uint32_t slice[17];
  brk_step_t steps[BRK_STEPS_PER_BAR];
  brk_fx_t fx;
  brk_fxslot_t ext[2];
@@ -101,6 +105,7 @@ static int load_wav(const char *path){
  memcpy(next,audio_data,(size_t)frames*sizeof(int16_t));
  if(converted)SDL_free(converted);SDL_FreeWAV(source_data);
  int16_t *old_pcm=pcm;pcm=next;memset(&bank,0,sizeof bank);
+ for(uint32_t b=0;b<WAVE_BINS;b++){uint32_t lo=(uint32_t)(((uint64_t)b*frames)/WAVE_BINS),hi=(uint32_t)(((uint64_t)(b+1u)*frames)/WAVE_BINS);uint16_t peak=0;for(uint32_t i=lo;i<hi;i++){int v=pcm[i];if(v<0)v=-v;if(v>peak)peak=(uint16_t)v;}wave_peak[b]=peak;}
  bank.pcm=pcm;bank.len=frames;bank.rate=44100u;bank.bpm_x100=(uint32_t)(bpm*100.0f);
  float bars_f=((float)frames*bpm)/(44100.0f*240.0f);
  uint32_t bars=(uint32_t)(bars_f+0.5f);if(bars<1u)bars=1u;if(bars>4u)bars=4u;bank.bars=bars;
@@ -143,6 +148,48 @@ static void draw_text(int x,int y,const char *text,int scale,Uint8 r,Uint8 g,Uin
 static void fill_rect(int x,int y,int w,int h,Uint8 r,Uint8 g,Uint8 b){
  SDL_SetRenderDrawColor(ren,r,g,b,255);SDL_Rect q={x,y,w,h};SDL_RenderFillRect(ren,&q);
 }
+static void draw_slice_editor(int w,int h,int scale){
+ char line[96];fill_rect(0,0,w,76*scale,42,34,30);fill_rect(20*scale,18*scale,9*scale,30*scale,230,164,70);
+ draw_text(40*scale,18*scale,"SLICE EDITOR",3*scale,244,222,190);
+ snprintf(line,sizeof line,"SLICE %02u",slice_selected);draw_text(w-120*scale,20*scale,line,2*scale,230,164,70);
+ draw_text(24*scale,96*scale,"WAVEFORM / 16 CUTS",2*scale,191,151,108);
+ int x0=24*scale,x1=w-24*scale,y0=132*scale,y1=h-112*scale;
+ fill_rect(x0,y0,x1-x0,y1-y0,32,28,26);
+ if(bank.pcm&&bank.len){
+  int mid=(y0+y1)/2,half=(y1-y0)/2-8*scale;SDL_SetRenderDrawColor(ren,120,105,90,255);
+  for(int x=x0+1;x<x1-1;x++){
+   uint32_t begin=(uint32_t)(((uint64_t)(x-x0)*WAVE_BINS)/(uint32_t)(x1-x0));
+   uint32_t end=(uint32_t)(((uint64_t)(x-x0+1)*WAVE_BINS)/(uint32_t)(x1-x0));
+   if(end<=begin)end=begin+1u;if(end>WAVE_BINS)end=WAVE_BINS;
+   uint16_t peak=0;for(uint32_t i=begin;i<end;i++)if(wave_peak[i]>peak)peak=wave_peak[i];
+   int amp=(int)((int64_t)peak*half/32768);SDL_RenderDrawLine(ren,x,mid-amp,x,mid+amp);
+  }
+  for(unsigned i=0;i<=16;i++){
+   int x=x0+(int)(((uint64_t)bank.slice[i]*(uint32_t)(x1-x0))/bank.len);
+   SDL_SetRenderDrawColor(ren,i==slice_selected?230:82,i==slice_selected?164:70,i==slice_selected?70:58,255);
+   SDL_RenderDrawLine(ren,x,y0,x,y1);
+  }
+  int sx=x0+(int)(((uint64_t)bank.slice[slice_selected]*(uint32_t)(x1-x0))/bank.len);
+  fill_rect(sx-2*scale,y0,4*scale,y1-y0,230,164,70);
+  snprintf(line,sizeof line,"START %u / %u",bank.slice[slice_selected],bank.len);
+  draw_text(24*scale,h-96*scale,line,2*scale,236,207,164);
+ }else draw_text(24*scale,y0+20*scale,"LOAD A WAV FIRST",2*scale,230,164,70);
+ fill_rect(0,h-48*scale,w,48*scale,42,34,30);
+ draw_text(20*scale,h-34*scale,"C PAGE  LEFT RIGHT CUT  UP DOWN MOVE  PGUP PGDN FINE  F5 SAVE",scale,236,207,164);
+ SDL_RenderPresent(ren);
+}
+static void slice_boundary_select(int direction){if(direction>0){if(slice_selected<15u)slice_selected++;}else if(slice_selected>1u)slice_selected--;}
+static void slice_boundary_move(int direction,int fine){
+ if(!bank.pcm||!bank.len||slice_selected<1u||slice_selected>15u)return;
+ uint32_t min_gap=bank.len/64u;if(!min_gap)min_gap=1u;uint32_t step=fine?1u:(bank.len/256u);if(step<min_gap)step=min_gap;
+ uint32_t lo=bank.slice[slice_selected-1]+min_gap,hi=bank.slice[slice_selected+1]-min_gap;
+ uint32_t pos=bank.slice[slice_selected];
+ if(direction>0){if(pos<hi)pos=pos+step>hi?hi:pos+step;}
+ else if(pos>lo)pos=pos<lo+step?lo:pos-step;
+ bank.slice[slice_selected]=pos;
+ SDL_LockMutex(lock);brk_set_break_ctx(engine,&bank);SDL_UnlockMutex(lock);
+ snprintf(status,sizeof status,"Slice %u boundary %u",slice_selected,pos);
+}
 static void draw(void){
  int w,h;char title[320],line[64];brk_status_t state;brk_fx_meter_t meter;
  SDL_LockMutex(lock);brk_status_ctx(engine,&state);brk_fx_meter_ctx(fx,fx_selected,&meter);SDL_UnlockMutex(lock);
@@ -151,6 +198,7 @@ static void draw(void){
  SDL_SetWindowTitle(win,title);
  SDL_GetRendererOutputSize(ren,&w,&h);int scale=w/360;if(scale<1)scale=1;if(scale>3)scale=3;
  SDL_SetRenderDrawColor(ren,22,19,18,255);SDL_RenderClear(ren);
+ if(slice_page){draw_slice_editor(w,h,scale);return;}
  if(fx_page){
   fill_rect(0,0,w,76*scale,42,34,30);fill_rect(20*scale,18*scale,9*scale,30*scale,230,164,70);
   draw_text(40*scale,18*scale,"FX CHAIN",3*scale,244,222,190);
@@ -269,6 +317,7 @@ static void save_state(void){
  if(nfiles&&selected<nfiles)snprintf(st.sample_name,sizeof st.sample_name,"%s",files[selected].name);
  SDL_LockMutex(lock);
  for(unsigned i=0;i<BRK_STEPS_PER_BAR;i++)brk_step_get_ctx(engine,i,&st.steps[i]);
+ if(bank.pcm)memcpy(st.slice,bank.slice,sizeof st.slice);
  st.fx=fx_settings;memcpy(st.ext,fx_ext,sizeof fx_ext);memcpy(st.more,fx_more,sizeof fx_more);memcpy(st.mbc,fx_mbc,sizeof fx_mbc);memcpy(st.pads,fx_pads,sizeof fx_pads);
  SDL_UnlockMutex(lock);
  if(state_file_path(path,sizeof path)<0){message("Cannot create data directory");return;}
@@ -313,6 +362,7 @@ static void load_state(void){
  fx_commit();
  st.sample_name[sizeof st.sample_name-1]=0;
  for(unsigned i=0;i<nfiles;i++)if(st.sample_name[0]&&strcmp(files[i].name,st.sample_name)==0){selected=i;load_wav(files[i].path);break;}
+ if(bank.pcm&&st.slice[0]==0u&&st.slice[16]==bank.len){int valid=1;for(unsigned i=1;i<=16;i++)if(st.slice[i]<=st.slice[i-1]||st.slice[i]>bank.len)valid=0;if(valid){memcpy(bank.slice,st.slice,sizeof bank.slice);SDL_LockMutex(lock);brk_set_break_ctx(engine,&bank);SDL_UnlockMutex(lock);}}
  message("Session restored");
 }
 static void fx_select(int direction){fx_selected=(fx_selected+BRK_FX_SLOTS+(direction>0?1:BRK_FX_SLOTS-1))%BRK_FX_SLOTS;fx_commit();}
@@ -349,8 +399,17 @@ static void action(SDL_Keycode k){
  else if(k==SDLK_F5)save_state();
  else if(k==SDLK_F9)load_state();
  else if(k==SDLK_f){fx_page=!fx_page;seq_page=0;message(fx_page?"FX chain":"Performance");}
- else if(k==SDLK_s){seq_page=!seq_page;fx_page=0;message(seq_page?"Step sequencer":"Performance");}
+ else if(k==SDLK_s){seq_page=!seq_page;slice_page=0;fx_page=0;message(seq_page?"Step sequencer":"Performance");}
+ else if(k==SDLK_c){slice_page=!slice_page;seq_page=0;fx_page=0;message(slice_page?"Slice editor":"Performance");}
  else if(k==SDLK_SPACE){playing=!playing;SDL_LockMutex(lock);brk_play_ctx(engine,playing);SDL_UnlockMutex(lock);message(playing?"Playing":"Stopped");}
+ else if(slice_page){
+  if(k==SDLK_LEFT||k==SDLK_LEFTBRACKET)slice_boundary_select(-1);
+  else if(k==SDLK_RIGHT||k==SDLK_RIGHTBRACKET)slice_boundary_select(1);
+  else if(k==SDLK_UP)slice_boundary_move(1,0);
+  else if(k==SDLK_DOWN)slice_boundary_move(-1,0);
+  else if(k==SDLK_PAGEUP)slice_boundary_move(1,1);
+  else if(k==SDLK_PAGEDOWN)slice_boundary_move(-1,1);
+ }
  else if(fx_page){
   if(k==SDLK_LEFT||k==SDLK_DOWN||k==SDLK_LEFTBRACKET)fx_select(-1);
   else if(k==SDLK_RIGHT||k==SDLK_UP||k==SDLK_RIGHTBRACKET)fx_select(1);
@@ -408,16 +467,16 @@ int main(int argc,char**argv){
     int down=e.type==SDL_CONTROLLERBUTTONDOWN;uint8_t button=e.cbutton.button;
     switch(button){
      case SDL_CONTROLLER_BUTTON_LEFTSHOULDER:lower_pads=down;break;
-     case SDL_CONTROLLER_BUTTON_LEFTSTICK:if(down){fx_page=!fx_page;seq_page=0;message(fx_page?"FX chain":"Performance");}break;
-     case SDL_CONTROLLER_BUTTON_RIGHTSTICK:if(down){seq_page=!seq_page;fx_page=0;message(seq_page?"Step sequencer":"Performance");}break;
+     case SDL_CONTROLLER_BUTTON_LEFTSTICK:if(down){fx_page=!fx_page;seq_page=0;slice_page=0;message(fx_page?"FX chain":"Performance");}break;
+     case SDL_CONTROLLER_BUTTON_RIGHTSTICK:if(down){seq_page=!seq_page;fx_page=0;slice_page=0;message(seq_page?"Step sequencer":"Performance");}break;
      case SDL_CONTROLLER_BUTTON_RIGHTSHOULDER:upper_slices=down;break;
      case SDL_CONTROLLER_BUTTON_START:if(down)action(SDLK_SPACE);break;
      case SDL_CONTROLLER_BUTTON_GUIDE:if(down)action(SDLK_ESCAPE);break;
      case SDL_CONTROLLER_BUTTON_BACK:if(down)action(SDLK_RETURN);break;
-     case SDL_CONTROLLER_BUTTON_DPAD_LEFT:if(fx_page){if(down)fx_select(-1);}else if(seq_page){if(down)seq_select(-1);}else slice_action((upper_slices?8:0)+0,down);break;
-     case SDL_CONTROLLER_BUTTON_DPAD_UP:if(fx_page){if(down)fx_mix(0.05f);}else if(seq_page){if(down)seq_slice(1);}else slice_action((upper_slices?8:0)+1,down);break;
-     case SDL_CONTROLLER_BUTTON_DPAD_RIGHT:if(fx_page){if(down)fx_select(1);}else if(seq_page){if(down)seq_select(1);}else slice_action((upper_slices?8:0)+2,down);break;
-     case SDL_CONTROLLER_BUTTON_DPAD_DOWN:if(fx_page){if(down)fx_mix(-0.05f);}else if(seq_page){if(down)seq_slice(-1);}else slice_action((upper_slices?8:0)+3,down);break;
+     case SDL_CONTROLLER_BUTTON_DPAD_LEFT:if(fx_page){if(down)fx_select(-1);}else if(seq_page){if(down)seq_select(-1);}else if(slice_page){if(down)slice_boundary_select(-1);}else slice_action((upper_slices?8:0)+0,down);break;
+     case SDL_CONTROLLER_BUTTON_DPAD_UP:if(fx_page){if(down)fx_mix(0.05f);}else if(seq_page){if(down)seq_slice(1);}else if(slice_page){if(down)slice_boundary_move(1,upper_slices);}else slice_action((upper_slices?8:0)+1,down);break;
+     case SDL_CONTROLLER_BUTTON_DPAD_RIGHT:if(fx_page){if(down)fx_select(1);}else if(seq_page){if(down)seq_select(1);}else if(slice_page){if(down)slice_boundary_select(1);}else slice_action((upper_slices?8:0)+2,down);break;
+     case SDL_CONTROLLER_BUTTON_DPAD_DOWN:if(fx_page){if(down)fx_mix(-0.05f);}else if(seq_page){if(down)seq_slice(-1);}else if(slice_page){if(down)slice_boundary_move(-1,upper_slices);}else slice_action((upper_slices?8:0)+3,down);break;
      case SDL_CONTROLLER_BUTTON_Y:if(pad_held[3]||lower_pads)fx_pad_action(3u,down);else if(fx_page){if(down)fx_wet(0.05f);}else if(seq_page){if(down)seq_pitch(1);}else slice_action((upper_slices?8:0)+4,down);break;
      case SDL_CONTROLLER_BUTTON_X:if(pad_held[2]||lower_pads)fx_pad_action(2u,down);else if(fx_page){if(down)fx_wet(-0.05f);}else if(seq_page){if(down)seq_probability();}else slice_action((upper_slices?8:0)+5,down);break;
      case SDL_CONTROLLER_BUTTON_A:if(pad_held[0]||lower_pads)fx_pad_action(0u,down);else if(fx_page){if(down)fx_toggle();}else if(seq_page){if(down)seq_toggle();}else slice_action((upper_slices?8:0)+6,down);break;
