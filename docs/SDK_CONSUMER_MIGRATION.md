@@ -25,7 +25,7 @@ The repository now carries the SDK as a pinned submodule at `sdk`. The R36 Makef
 - `ENGINE_BACKEND=local` (default): compiles the preserved Boy `app/dsp` implementation.
 - `ENGINE_BACKEND=sdk`: compiles the pinned SDK sources and gives the SDK's namespaced public headers include precedence.
 
-The SDK backend is opt-in. `make host ENGINE_BACKEND=sdk` proves the complete desktop application links against the SDK's legacy compatibility surface. `make sdk-aarch64-check ENGINE_BACKEND=sdk` compiles the five SDK engine translation units to AArch64 object files. `make sdk-aarch64-app-check ENGINE_BACKEND=sdk` additionally compiles Boy's complete unity application translation unit (including app/UI call sites and the context adapter) to an AArch64 object using extracted ARM64 SDL2 development headers. It does **not** link the application or SDL2 against the intended PortMaster sysroot. The two desktop builds compile and link the complete application against each backend. These checks are compile evidence only, not audio parity or device acceptance.
+The SDK backend is opt-in. `make host ENGINE_BACKEND=sdk` proves the complete desktop application links against the SDK's legacy compatibility surface. `make sdk-aarch64-check ENGINE_BACKEND=sdk` compiles the five SDK engine translation units to AArch64 object files. `make sdk-aarch64-app-check ENGINE_BACKEND=sdk` additionally compiles Boy's complete unity application translation unit (including app/UI call sites and the context adapter) to an AArch64 object using extracted ARM64 SDL2 development headers. `make sdk-aarch64-link-check ENGINE_BACKEND=sdk CROSS=...` compiles and links the complete executable against the AArch64 SDL2 bundle pinned from `kimschultzdev/decks4all` (commit `ff44acd28adba98ea34e534ffcd65797ff9620d9`), the same PortMaster-oriented bundle used by that consumer project. The link check is still not physical-device audio acceptance. The two desktop builds compile and link the complete application against each backend.
 
 ## Context API and adapter status
 
@@ -35,14 +35,14 @@ Boy's app is built as a single unity translation unit: `r36/main.c` includes the
 
 If `app_init` runs again (including a simulated reboot), the existing playback and FX contexts are reset before Boy rebinds its external work buffers. The buffers remain Boy-owned and are not allocated or freed in the audio callback. The adapter retains the original allocation pointers and releases both context blocks during normal shutdown, after the FM thread has joined and the SDL audio device has closed. The SDK exposes no separate context destructor; freeing caller-owned storage is the teardown.
 
-The adapter is now implemented. The SDK consumer workflow passes the desktop local build, desktop SDK build, AArch64 SDK engine-object compile, and full Boy unity-app AArch64 compile using extracted ARM64 SDL2 headers. This still does not prove full PortMaster AArch64 application linking, audio parity against the local backend, or physical handheld acceptance. The local backend remains the default until those gates pass.
+The adapter is now implemented. The SDK consumer workflow passes the desktop local build, desktop SDK build, SDK regression suite, AArch64 SDK engine-object compile, and full Boy unity-app AArch64 compile using extracted ARM64 SDL2 headers. The workflow now also attempts a full AArch64 executable link against the pinned PortMaster-oriented SDL2 bundle. Passing that link still does not prove audio parity against the local backend or physical handheld acceptance. The local backend remains the default until those gates pass.
 
 ## Next migration work
 
 Do not delete, overwrite or silently redirect Boy's current DSP source set.
 
 1. Keep the local backend build green and complete the SDK desktop, AArch64 object and full-app compile checks.
-2. Complete a full AArch64 application link against the intended PortMaster SDL2 sysroot (CROSS/include and CROSS/lib); desktop SDL2 headers are not a substitute for that target bundle.
+2. Complete a full AArch64 application link against the pinned PortMaster-oriented SDL2 bundle (CROSS/include and CROSS/lib).
 3. Add deterministic local-vs-SDK render comparisons for playback, slice changes, tempo/pitch, FX, split, layer loops/shots and sample-bank lifetime.
 4. Verify context teardown and failure paths, including repeated initialization and audio-thread shutdown ordering.
 5. Test the linked SDK build on the intended handheld for audio output, controller responsiveness, MIDI input and sustained playback.
@@ -56,7 +56,7 @@ Do not delete, overwrite or silently redirect Boy's current DSP source set.
 - [ ] All five SDK engine translation units pass the AArch64 compile check.
 - [x] Boy-owned adapter uses paired caller-owned playback/FX contexts; stateful app/UI calls are routed through the context API in the SDK build.
 - [x] Full Boy unity application translation unit compiles for AArch64 against extracted ARM64 SDL2 headers (compile-only; not a PortMaster link).
-- [ ] Full Boy application links for AArch64 against the intended PortMaster SDL2 bundle.
+- [ ] Full Boy application links for AArch64 against the pinned PortMaster-oriented SDL2 bundle (CI gate added; result pending).
 - [x] Stateful app/UI API mapping is implemented in the adapter; stateless defaults/math/split helpers remain direct utilities.
 - [ ] No duplicate or conflicting engine symbols are linked.
 - [ ] Audio render regression checks cover playback, slice changes, FX, split and sample-bank lifetime.
