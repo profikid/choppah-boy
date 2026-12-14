@@ -1,5 +1,5 @@
 # CHOPPAH BOY: native SDL2 / PortMaster application. Engine and DSP come only from CHOPPAH SDK.
-# No FM-1 firmware tree, simulator, generated firmware headers or compatibility API.
+# No external firmware sources, simulator, generated headers or compatibility API.
 VERSION := 0.6
 ROOT := ..
 SDK := $(ROOT)/sdk
@@ -47,7 +47,7 @@ sdk-native-smoke: build/sdk-native-smoke
 build/sdk-native-smoke: sdk_native_smoke.c $(SDK_SRC)
 	@mkdir -p build
 	$(CC) -O2 -std=c99 -Wall -Wextra $(SDK_FLAGS) -o $@ sdk_native_smoke.c $(SDK_SRC) -lm
-	@! nm -a $@ | grep -E 'default_context|fx_engine' || { echo "legacy singleton state found"; exit 1; }
+	@! nm -a $@ | grep -E "default_context|fx_engine" || { echo "legacy singleton state found"; exit 1; }
 
 port: build/choppah.aarch64
 	rm -rf build/port && mkdir -p build/port/choppah dist
