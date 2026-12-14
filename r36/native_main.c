@@ -740,7 +740,7 @@ int main(int argc,char**argv){
  int path_len;
  if(env_samples&&env_samples[0]){path_len=snprintf(sample_dir,sizeof sample_dir,"%s",env_samples);if(path_len<0||(size_t)path_len>=sizeof sample_dir){fputs("sample path too long\n",stderr);return 1;}}
  if(env_data&&env_data[0]){path_len=snprintf(data_dir,sizeof data_dir,"%s",env_data);if(path_len<0||(size_t)path_len>=sizeof data_dir){fputs("data path too long\n",stderr);return 1;}}
- if(capture&&!capture_dir){fputs("usage: --capture-screenshots DIRECTORY\\n",stderr);return 2;}
+ if(capture&&!capture_dir){fputs("usage: --capture-screenshots DIRECTORY\n",stderr);return 2;}
  if(argc>1&&!smoke&&!scan_only&&!midi_smoke&&!record_smoke&&!capture){path_len=snprintf(sample_dir,sizeof sample_dir,"%s",argv[1]);if(path_len<0||(size_t)path_len>=sizeof sample_dir){fputs("sample path too long\n",stderr);return 1;}}
  if(scan_only){scan();for(unsigned i=0;i<nfiles;i++)puts(files[i].name);return nfiles?0:1;}
  size_t eb=brk_engine_context_size(),ea=brk_engine_context_alignment(),fb=brk_fx_context_size(),fa=brk_fx_context_alignment();
@@ -759,7 +759,7 @@ int main(int argc,char**argv){
  scan();
  if(capture){
   if(mkdir(capture_dir,0755)<0&&errno!=EEXIST){perror("screenshot directory");return 1;}
-  if(!nfiles||load_wav(files[0].path)<0){fputs("screenshot capture needs at least one readable WAV sample\\n",stderr);return 1;}
+  if(!nfiles||load_wav(files[0].path)<0){fputs("screenshot capture needs at least one readable WAV sample\n",stderr);return 1;}
   bpm=128.0f;
   for(unsigned i=0;i<BRK_STEPS_PER_BAR;i++){
    brk_step_t step;memset(&step,0,sizeof step);step.slice=(int8_t)(i%16u);
@@ -774,7 +774,7 @@ int main(int argc,char**argv){
   if(capture_screen(capture_dir,"03-sequencer")<0)failed=1;
   seq_page=0;slice_page=1;slice_selected=5u;
   if(capture_screen(capture_dir,"04-slice-editor")<0)failed=1;
-  if(failed)fputs("one or more screenshots could not be saved\\n",stderr);
+  if(failed)fputs("one or more screenshots could not be saved\n",stderr);
   SDL_CloseAudioDevice(audio);if(controller)SDL_GameControllerClose(controller);
   SDL_DestroyRenderer(ren);SDL_DestroyWindow(win);SDL_DestroyMutex(lock);SDL_Quit();
   free(pcm);free(dub_mem);free(fx_pool_mem);free(engine_mem);free(fx_mem);return failed?1:0;
