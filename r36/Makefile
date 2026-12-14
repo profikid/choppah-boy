@@ -53,7 +53,7 @@ build/choppah.host: native_main.c $(SDK_SRC)
 	$(CC) -O2 -std=c99 $(WARN) $(SDK_FLAGS) $(SDL_CFLAGS) -o $@ native_main.c $(SDK_SRC) $(SDL_LIBS) -lm -lpthread
 	@! nm -a $@ | grep -E "default_context|fx_engine" || { echo "legacy singleton state found in BOY"; exit 1; }
 
-aarch64: sdk-manifest-check build/choppah.aarch64
+aarch64: sdk-audit sdk-manifest-check build/choppah.aarch64
 build/choppah.aarch64: native_main.c $(SDK_SRC)
 	@test -n "$(ZIG)" || { echo "Install Zig or ziglang"; exit 2; }
 	@test -f "$(CROSS)/include/SDL2/SDL.h" || { echo "Missing PortMaster SDL2 headers under $(CROSS)/include/SDL2"; exit 2; }
@@ -62,10 +62,10 @@ build/choppah.aarch64: native_main.c $(SDK_SRC)
 	@mkdir -p build
 	$(ZIG) cc -target aarch64-linux-gnu.2.29 -mcpu=cortex_a35 -O2 -std=c99 $(WARN) $(SDK_FLAGS) -I$(CROSS)/include -I$(CROSS)/include/SDL2 -D_REENTRANT -o $@ native_main.c $(SDK_SRC) -L$(CROSS)/lib -lSDL2 -lm -lpthread -s
 
-sdk-native-smoke: sdk-manifest-check build/sdk-native-smoke
+sdk-native-smoke: sdk-audit sdk-manifest-check build/sdk-native-smoke
 	./build/sdk-native-smoke
 
-audio-regression: sdk-manifest-check build/audio-regression
+audio-regression: sdk-audit sdk-manifest-check build/audio-regression
 	./build/audio-regression
 build/sdk-native-smoke: sdk_native_smoke.c $(SDK_SRC)
 	@mkdir -p build
