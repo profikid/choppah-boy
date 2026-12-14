@@ -50,5 +50,5 @@ jobs:
       - name: Build the SDK backend on desktop
         run: make -C r36 host ENGINE_BACKEND=sdk
 
-      - name: Compile the complete SDK backend for AArch64
+      - name: Compile SDK engine objects for AArch64 (not the full Boy app)
         run: make -C r36 sdk-aarch64-check ENGINE_BACKEND=sdk
