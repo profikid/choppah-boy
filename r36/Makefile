@@ -19,6 +19,7 @@ CROSS    ?= $(ROOT)/../decks4all/cross
 SDCARD   ?= /Volumes/STORAGE/games-internal/roms/ports
 PY       ?= python3
 ZIG      ?= $(shell command -v zig 2>/dev/null || (python3 -c "import ziglang" 2>/dev/null && echo "python3 -m ziglang"))
+SDL2_ARM64_ROOT ?= /tmp/sdl2-arm64
 
 ENGINE_BACKEND ?= local
 FWFLAGS  := -ffp-contract=off -DPLAT_HOST -DFM1B_BACKUP=1 -DFM1B_BUILD=0x2e10157eu -DFM1B_BLE=1 -DFM1B_BLE_CENTRAL=1
@@ -86,7 +87,8 @@ sdk-aarch64-app-check:
 	@test "$(ENGINE_BACKEND)" = "sdk" || { echo "Use ENGINE_BACKEND=sdk"; exit 2; }
 	@command -v $(firstword $(ZIG)) >/dev/null 2>&1 || { echo "Install Zig or the ziglang Python package"; exit 2; }
 	@mkdir -p $(O2ARM)
-	$(ZIG) cc -target aarch64-linux-gnu.2.29 -mcpu=cortex_a35 -O2 -std=gnu99 $(WARN) $(FWFLAGS) $(INC) -I/usr/include/SDL2 -I/usr/include/$(shell dpkg-architecture -qDEB_HOST_MULTIARCH) $(shell sdl2-config --cflags) -c main.c -o $(O2ARM)/boy-main.o
+	@test -f $(SDL2_ARM64_ROOT)/usr/include/SDL2/SDL.h || { echo "Missing ARM64 SDL2 headers under $(SDL2_ARM64_ROOT)/usr/include"; exit 2; }
+	$(ZIG) cc -target aarch64-linux-gnu.2.29 -mcpu=cortex_a35 -O2 -std=gnu99 $(WARN) $(FWFLAGS) $(INC) -I$(SDL2_ARM64_ROOT)/usr/include -I$(SDL2_ARM64_ROOT)/usr/include/aarch64-linux-gnu -D_REENTRANT -c main.c -o $(O2ARM)/boy-main.o
 port: build/choppah.aarch64
 	rm -rf build/port && mkdir -p build/port/choppah dist
 	cp port/choppah-boy.sh build/port/
