@@ -5,13 +5,13 @@
   "attr": {
     "title": "CHOPPAH BOY",
     "porter": ["Kim Schultz"],
-    "desc": "Native SDL2 breakbeat instrument for Linux handhelds. Uses the CHOPPAH SDK for playback and FX, with native gamepad controls and PCM WAV sample loading. Port by Kim Schultz - @kimschultz.jpg - kimschultz.com.br.",
+    "desc": "Native SDL2 breakbeat instrument for Linux handhelds. Uses the CHOPPAH SDK for playback and FX, with native gamepad controls, MIDI clock input, folder-based WAV samples and stereo recording. Port by Kim Schultz - @kimschultz.jpg - kimschultz.com.br.",
     "genres": ["music"],
     "rtr": true,
     "exp": true,
     "runtime": null,
     "reqs": [],
     "arch": ["aarch64"],
-    "inst": "Launch CHOPPAH BOY from Ports. Place mono/stereo 16-bit PCM WAV files in ports/choppah/samples. Use D-pad and face buttons for slices, R1 for slices 9–16, Back to load and Start to play/stop."
+    "inst": "Launch CHOPPAH BOY from Ports. Place WAV files in ports/choppah/samples or pack subfolders. D-pad + face buttons trigger slices; hold R1 for slices 9–16. L3 opens FX, R3 opens sequencer, R1 + L3 opens slice editor. L1 + face buttons are FX pads; L1 + Back records. Back loads, Start plays/stops. MIDI notes 36–51 trigger slices and MIDI Clock syncs tempo."
   }
 }
