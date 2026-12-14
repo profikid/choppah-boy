@@ -533,6 +533,23 @@ static void midi_shutdown(void){
  if(midi_fd>=0){close(midi_fd);midi_fd=-1;}
  midi_release_notes();
 }
+static int midi_self_test(void){
+ midi_held=0;playing=0;midi_status=0;midi_have=0;midi_needed=0;
+ midi_byte(0x90u);midi_byte(36u);midi_byte(0xF8u);midi_byte(100u);
+ midi_byte(37u);midi_byte(100u);
+ if((midi_held&3u)!=3u)return 0;
+ midi_byte(0x80u);midi_byte(36u);midi_byte(0u);midi_byte(37u);midi_byte(0u);
+ if(midi_held!=0u)return 0;
+ midi_byte(0x90u);midi_byte(51u);midi_byte(127u);
+ if(!(midi_held&0x8000u))return 0;
+ midi_byte(0x90u);midi_byte(51u);midi_byte(0u);
+ if(midi_held!=0u)return 0;
+ midi_byte(0xFAu);if(!playing)return 0;
+ midi_byte(0xFBu);if(!playing)return 0;
+ midi_byte(0x90u);midi_byte(36u);midi_byte(100u);
+ midi_byte(0xFCu);if(playing||midi_held)return 0;
+ return 1;
+}
 
 static void seq_read(unsigned i,brk_step_t *step){SDL_LockMutex(lock);brk_step_get_ctx(engine,i,step);SDL_UnlockMutex(lock);}
 static void seq_write(unsigned i,const brk_step_t *step){SDL_LockMutex(lock);brk_step_set_ctx(engine,i,step);SDL_UnlockMutex(lock);}
@@ -595,18 +612,21 @@ static void action(SDL_Keycode k){
 int main(int argc,char**argv){
  int smoke=argc>1&&!strcmp(argv[1],"--smoke");
  int scan_only=argc>1&&!strcmp(argv[1],"--scan-samples");
+ int midi_smoke=argc>1&&!strcmp(argv[1],"--midi-smoke");
  const char *env_samples=getenv("CHOPPAH_SAMPLES"),*env_data=getenv("CHOPPAH_DATA");
  int path_len;
  if(env_samples&&env_samples[0]){path_len=snprintf(sample_dir,sizeof sample_dir,"%s",env_samples);if(path_len<0||(size_t)path_len>=sizeof sample_dir){fputs("sample path too long\n",stderr);return 1;}}
  if(env_data&&env_data[0]){path_len=snprintf(data_dir,sizeof data_dir,"%s",env_data);if(path_len<0||(size_t)path_len>=sizeof data_dir){fputs("data path too long\n",stderr);return 1;}}
- if(argc>1&&!smoke&&!scan_only){path_len=snprintf(sample_dir,sizeof sample_dir,"%s",argv[1]);if(path_len<0||(size_t)path_len>=sizeof sample_dir){fputs("sample path too long\n",stderr);return 1;}}
+ if(argc>1&&!smoke&&!scan_only&&!midi_smoke){path_len=snprintf(sample_dir,sizeof sample_dir,"%s",argv[1]);if(path_len<0||(size_t)path_len>=sizeof sample_dir){fputs("sample path too long\n",stderr);return 1;}}
  if(scan_only){scan();for(unsigned i=0;i<nfiles;i++)puts(files[i].name);return nfiles?0:1;}
  size_t eb=brk_engine_context_size(),ea=brk_engine_context_alignment(),fb=brk_fx_context_size();
  engine_mem=malloc(eb+ea);fx_mem=malloc(fb+8);fx_pool_mem=calloc(BRK_FX_POOL_ST,BRK_PAD_ST_BYTES);dub_mem=(int16_t*)calloc(65536u,sizeof(int16_t));if(!engine_mem||!fx_mem||!fx_pool_mem||!dub_mem){fputs("engine allocation failed\n",stderr);return 1;}
  uintptr_t ep=((uintptr_t)engine_mem+ea-1)&~(uintptr_t)(ea-1),fp=((uintptr_t)fx_mem+7)&~(uintptr_t)7;
  engine=brk_engine_context_init((void*)ep,eb);fx=brk_fx_context_init((void*)fp,fb);if(!engine||!fx){fputs("engine init failed\n",stderr);return 1;}
  if(SDL_Init(SDL_INIT_VIDEO|SDL_INIT_AUDIO|SDL_INIT_GAMECONTROLLER|SDL_INIT_EVENTS)){fprintf(stderr,"SDL: %s\n",SDL_GetError());return 1;}
- lock=SDL_CreateMutex();fx_init();seq_init();if(SDL_NumJoysticks()>0&&SDL_IsGameController(0))controller=SDL_GameControllerOpen(0);win=SDL_CreateWindow("CHOPPAH BOY",SDL_WINDOWPOS_CENTERED,SDL_WINDOWPOS_CENTERED,720,720,SDL_WINDOW_SHOWN|SDL_WINDOW_RESIZABLE);
+ lock=SDL_CreateMutex();fx_init();seq_init();
+ if(midi_smoke){int ok=midi_self_test();puts(ok?"MIDI parser smoke passed":"MIDI parser smoke failed");SDL_DestroyMutex(lock);SDL_Quit();free(dub_mem);free(fx_pool_mem);free(engine_mem);free(fx_mem);return ok?0:1;}
+ if(SDL_NumJoysticks()>0&&SDL_IsGameController(0))controller=SDL_GameControllerOpen(0);win=SDL_CreateWindow("CHOPPAH BOY",SDL_WINDOWPOS_CENTERED,SDL_WINDOWPOS_CENTERED,720,720,SDL_WINDOW_SHOWN|SDL_WINDOW_RESIZABLE);
  if(!win){fprintf(stderr,"window: %s\n",SDL_GetError());return 1;}ren=SDL_CreateRenderer(win,-1,SDL_RENDERER_ACCELERATED|SDL_RENDERER_PRESENTVSYNC);if(!ren)ren=SDL_CreateRenderer(win,-1,SDL_RENDERER_SOFTWARE);
  if(!ren){fprintf(stderr,"renderer: %s\n",SDL_GetError());return 1;}
  SDL_AudioSpec want,have;SDL_zero(want);want.freq=44100;want.format=AUDIO_S16SYS;want.channels=2;want.samples=512;want.callback=audio_cb;
