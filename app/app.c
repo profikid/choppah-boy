@@ -13,6 +13,9 @@
 #include "brk_bank.h"
 #include "brk_math.h"
 #include "brk_split.h"
+#ifdef CHOPPAH_SDK_BACKEND
+#include "dsp/brk_context_adapter.h"
+#endif
 #if defined(__has_include)
 #if __has_include("bank_data.h")
 #include "bank_data.h"
@@ -2018,8 +2021,15 @@ void app_init(void)
     chg.state = 0u;                      /* (a break change: none) */
     cv_lent = 0u;
     th_prev_on = 0u;                     /* (a preview never outlives a start) */
+#ifdef CHOPPAH_SDK_BACKEND
+    if (!ch_sdk_contexts_init()) {
+        muted = 1u;                       /* no partially initialized engine may reach the audio callback */
+        return;
+    }
+#else
     brk_init();
     brk_fx_init();
+#endif
     brk_fx_delay_buffer(dub_line, CH_DUB_LEN);
     brk_fx_pad_buffer(pfx_mem);
     breaks_count();                      /* the pack, the bank's (breaks/breaks.txt) */

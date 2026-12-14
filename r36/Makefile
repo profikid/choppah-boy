@@ -28,6 +28,7 @@ ifeq ($(ENGINE_BACKEND),sdk)
 ifeq ($(wildcard $(SDK)/src/engine/brk.c),)
 $(error ENGINE_BACKEND=sdk requires the sdk submodule at $(SDK); run git submodule update --init sdk)
 endif
+FWFLAGS  += -DCHOPPAH_SDK_BACKEND=1
 O2SRC    := $(SDK)/src/engine/adpcm.c $(SDK)/src/engine/brk.c $(SDK)/src/engine/brk_fx.c $(SDK)/src/engine/brk_math.c $(SDK)/src/engine/brk_split.c
 # The SDK's namespaced headers must win over the preserved flat compatibility headers in app/dsp.
 INC      := -I$(SDK)/include/choppah/engine -I$(SDK)/include $(INC)
