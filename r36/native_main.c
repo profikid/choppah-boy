@@ -273,7 +273,7 @@ static void save_state(void){
  SDL_UnlockMutex(lock);
  if(state_file_path(path,sizeof path)<0){message("Cannot create data directory");return;}
  FILE *fp=fopen(path,"wb");if(!fp){message("Cannot save session");return;}
- size_t wrote=fwrite(&st,1,sizeof st,fp);int ok=wrote==sizeof st&&fclose(fp)==0;
+ size_t wrote=fwrite(&st,1,sizeof st,fp);int closed=fclose(fp)==0;int ok=wrote==sizeof st&&closed;
  if(!ok){message("Session save failed");return;}message("Session saved");
 }
 static void load_state(void){
@@ -283,7 +283,7 @@ static void load_state(void){
  if(got!=sizeof st||memcmp(st.magic,"CHOPPAH",7)!=0||st.version!=BOY_STATE_VERSION){message("Session file is incompatible");return;}
  if(st.bpm>=60.0f&&st.bpm<=200.0f&&st.bpm==st.bpm)bpm=st.bpm;
  fx_settings=st.fx;memcpy(fx_ext,st.ext,sizeof fx_ext);memcpy(fx_more,st.more,sizeof fx_more);memcpy(fx_mbc,st.mbc,sizeof fx_mbc);memcpy(fx_pads,st.pads,sizeof fx_pads);
- fx_settings.wet=unit_value(fx_settings.wet);
+ fx_settings.wet=unit_value(fx_settings.wet);fx_settings.dj=fx_settings.dj< -1.0f?-1.0f:(fx_settings.dj>1.0f?1.0f:fx_settings.dj);\n fx_settings.flt_target=fx_settings.flt_target< -1.0f?-1.0f:(fx_settings.flt_target>1.0f?1.0f:fx_settings.flt_target);fx_settings.flt_res=unit_value(fx_settings.flt_res);fx_settings.flt_speed=unit_value(fx_settings.flt_speed);fx_settings.dub_fb=fx_settings.dub_fb>0.95f?0.95f:unit_value(fx_settings.dub_fb);fx_settings.dub_tone=unit_value(fx_settings.dub_tone);fx_settings.dub_mix=unit_value(fx_settings.dub_mix);
  for(unsigned i=0;i<BRK_FX_SAVED;i++){
   brk_fxslot_t *slot=&fx_settings.slot[i];if(slot->type>=BRK_NFXT||slot->type==FXT_TAPE)brk_fx_slot_defaults(slot,FXT_EMPTY);
   slot->on=slot->on?1u:0u;slot->mix=unit_value(slot->mix);for(unsigned p=0;p<3;p++)slot->p[p]=unit_value(slot->p[p]);
