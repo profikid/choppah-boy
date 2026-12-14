@@ -25,10 +25,11 @@ int main(void)
     size_t engine_bytes = brk_engine_context_size();
     size_t engine_alignment = brk_engine_context_alignment();
     size_t fx_bytes = brk_fx_context_size();
+    size_t fx_alignment = brk_fx_context_alignment();
     void *engine_allocation = 0;
     void *fx_allocation = 0;
     void *engine_memory = aligned_storage(engine_bytes, engine_alignment, &engine_allocation);
-    void *fx_memory = aligned_storage(fx_bytes, 8u, &fx_allocation);
+    void *fx_memory = aligned_storage(fx_bytes, fx_alignment, &fx_allocation);
     brk_engine_context_t *engine;
     brk_fx_context_t *fx;
     brk_step_t step = {0}, step_read = {0};
