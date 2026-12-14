@@ -126,7 +126,8 @@ sdk-native-smoke: build/sdk-native-smoke
 build/sdk-native-smoke: sdk_native_smoke.c $(SDK_NATIVE_SRC)
 	@test -f "$(SDK)/include/choppah/engine/brk_context.h" || { echo "Initialize the sdk submodule first"; exit 2; }
 	@mkdir -p build
-	$(CC) -O2 -std=c99 -Wall -Wextra -I$(SDK)/include -o $@ sdk_native_smoke.c $(SDK_NATIVE_SRC) -lm
+	$(CC) -O2 -std=c99 -Wall -Wextra -DCHOPPAH_NO_LEGACY_DEFAULT_CONTEXT=1 -I$(SDK)/include -o $@ sdk_native_smoke.c $(SDK_NATIVE_SRC) -lm
+	@! nm -a $@ | grep -E 'default_context|fx_engine' || { echo "Legacy default engine state leaked into the native SDK consumer"; exit 1; }
 
 port: build/choppah.aarch64
 	rm -rf build/port && mkdir -p build/port/choppah dist
