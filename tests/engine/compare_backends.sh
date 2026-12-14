@@ -27,27 +27,35 @@ tests/engine/run.sh "$LOCAL_OUT"
 "$SDK_TEST" "$SDK_OUT"
 
 count=0
+mismatches=0
 for local_wav in "$LOCAL_OUT"/*.wav; do
     [ -f "$local_wav" ] || continue
     name=${local_wav##*/}
     sdk_wav="$SDK_OUT/$name"
     if [ ! -f "$sdk_wav" ]; then
         echo "SDK render missing: $name" >&2
-        exit 1
+        mismatches=$((mismatches + 1))
+        continue
     fi
+    count=$((count + 1))
     if ! cmp -s "$local_wav" "$sdk_wav"; then
         echo "Audio parity mismatch: $name" >&2
         if command -v sha256sum >/dev/null 2>&1; then
             sha256sum "$local_wav" "$sdk_wav"
         fi
-        exit 1
+        mismatches=$((mismatches + 1))
+        continue
     fi
-    count=$((count + 1))
     echo "PASS identical render: $name"
 done
 
 if [ "$count" -eq 0 ]; then
     echo "No WAV renders were produced by the parity harness" >&2
+    exit 1
+fi
+
+if [ "$mismatches" -ne 0 ]; then
+    echo "FAIL: $mismatches of $count deterministic WAV renders differ (local DSP vs pinned SDK)" >&2
     exit 1
 fi
 
