@@ -1,10 +1,8 @@
 build/
-app/build/
-firmware/stock/
+dist/
+r36/build/
+r36/dist/
 *.fwsc
 *.rfm1
 __pycache__/
 .DS_Store
-app/web/*
-!app/web/words/
-app/bank_data.h
