@@ -32,8 +32,12 @@ static void *ch_sdk_context_memory(size_t bytes, size_t alignment, void **raw)
 static int ch_sdk_contexts_init(void)
 {
     void *play_mem, *fx_mem;
-    if (ch_sdk_play && ch_sdk_fx)
+    if (ch_sdk_play && ch_sdk_fx) {
+        /* app_init can run again after a simulated reboot; do not retain engine or FX tails. */
+        brk_reset_ctx(ch_sdk_play);
+        brk_fx_init_ctx(ch_sdk_fx);
         return 1;
+    }
 
     play_mem = ch_sdk_context_memory(brk_engine_context_size(),
                                      brk_engine_context_alignment(), &ch_sdk_play_raw);
