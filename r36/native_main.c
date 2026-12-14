@@ -376,10 +376,10 @@ static int record_header(FILE *fp,uint32_t bytes){
 static void record_finish(void){
  if(!record_fp)return;
  FILE *fp=record_fp;record_fp=NULL;
- int ok=!record_failed&&!SDL_AtomicGet(&record_overflow)&&record_header(fp,record_bytes)==0&&fflush(fp)==0;
- if(fclose(fp)!=0)ok=0;
- if(ok)snprintf(status,sizeof status,"Saved %.110s",record_path);
- else snprintf(status,sizeof status,"Recording incomplete: %.100s",record_path);
+ int header_ok=record_header(fp,record_bytes)==0&&fflush(fp)==0;
+ int close_ok=fclose(fp)==0;
+ if(header_ok&&close_ok&&!record_failed&&!SDL_AtomicGet(&record_overflow))snprintf(status,sizeof status,"Saved %.110s",record_path);
+ else snprintf(status,sizeof status,"Partial recording: %.100s",record_path);
 }
 static void record_drain(void){
  if(!record_fp)return;
