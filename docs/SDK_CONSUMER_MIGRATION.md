@@ -1,50 +1,56 @@
 # CHOPPAH SDK consumer migration audit
 
-Status: **compatibility audit only — do not replace the current Boy DSP build yet.**
+Status: **SDK 0.3.0 is pinned and compile-selectable; Boy still defaults to its original local DSP. No backend switch has been accepted yet.**
 
-## SDK candidate
+## SDK pin
 
 - Repository: https://github.com/profikid/choppah-sdk
-- Candidate source pin: `5ce867ba0973e5c8b3d85a72853f66f8da04e839`
+- Preview version: `0.3.0-preview.1` (not yet published as a GitHub release/tag)
+- Immutable source pin: `8f31a4f10c7845fa0656c505ec8e000bffc8a69d`
 - Package: `ChoppahCore`, CMake target `choppah::core`
-- SDK status: public `0.2.x` preview; not a stable ABI.
+- Public API status: 0.3.x preview; no stable ABI or frozen concurrency contract.
 
-The SDK CI at this pin passed its native host tests, installed-package external consumer test and Linux AArch64 static-library cross-build.
+The SDK's own CI is green at this pin, including the paired playback/FX context and layer-isolation regressions, installed-package consumer test and Linux AArch64 build. FM-1 PR #209 has merged and pins this same SDK commit at `app/sdk`; its merge build and beta firmware/emulator publication both passed.
 
 ## Existing Boy engine
 
-Boy 0.5 currently compiles the local `app/dsp/*.c` sources directly in `r36/Makefile`. These are not byte-identical to the current SDK source snapshot.
+Boy 0.5 still compiles its local `app/dsp/*.c` sources by default. Keep that backend intact as the known-good comparison path.
 
-A direct comparison of the five engine implementation files and five public headers found differences in **all ten files**:
+The earlier compatibility audit found differences across all five engine source files and all five public headers. The SDK also uses namespaced include paths and C++ linkage guards. The 0.3.0 SDK preserves the legacy `brk_*` and `brk_fx_*` entry points as wrappers over default contexts, but that does not prove every Boy call site, data layout or musical behaviour is compatible.
 
-- `adpcm.c`, `brk.c`, `brk_fx.c`, `brk_math.c`, `brk_split.c`
-- `adpcm.h`, `brk.h`, `brk_fx.h`, `brk_math.h`, `brk_split.h`
+## Current consumer proof
 
-The SDK headers also use namespaced include paths and C++ linkage guards. The Boy build and application code currently use the local flat header layout. A source swap without an explicit compatibility pass risks compile failures or, worse, behavioural changes in the handheld port.
+The repository now carries the SDK as a pinned submodule at `sdk`. The R36 Makefile has an explicit backend selector:
 
-## Integration decision
+- `ENGINE_BACKEND=local` (default): compiles the preserved Boy `app/dsp` implementation.
+- `ENGINE_BACKEND=sdk`: compiles the pinned SDK sources and gives the SDK's namespaced public headers include precedence.
+
+The SDK backend is opt-in. `make host ENGINE_BACKEND=sdk` proves the complete desktop application links against the SDK's legacy compatibility surface. `make sdk-aarch64-check ENGINE_BACKEND=sdk` syntax-checks all Boy and SDK translation units for the handheld AArch64 target without requiring the PortMaster SDL2 linker bundle. These checks are compile evidence only, not audio parity or device acceptance.
+
+## Next adapter work
 
 Do not delete, overwrite or silently redirect Boy's current DSP source set.
 
-The next implementation step is a dedicated SDK adapter seam in Boy:
-
-1. Pin the public SDK to an immutable commit (replace this preview commit with a version tag once the first preview release is published).
-2. Map Boy's existing engine-facing calls and data structures to the SDK surface in one adapter layer.
+1. Complete the SDK-backed desktop and AArch64 compile checks while keeping the local backend green.
+2. Add a narrow Boy-owned adapter for paired playback/FX context allocation, initialization, rendering, control forwarding and teardown. Keep device code out of the SDK.
 3. Keep Boy-specific UI, editor, input, MIDI, saves, sample-bank loading and PortMaster packaging unchanged.
-4. Add a build option to select the SDK backend while retaining the existing local backend as a temporary comparison path.
-5. Build and test both desktop and AArch64 targets; compare rendered output and key musical behaviours before making the SDK backend the default.
+4. Add deterministic render comparisons for playback, slice changes, tempo/pitch, FX, split, layer loops/shots and sample-bank lifetime.
+5. Make the SDK backend the default only after host regressions, AArch64 linking and handheld audio/controller tests pass.
 6. Remove duplicated local engine files only after the adapter and regression evidence are accepted.
 
 ## Acceptance gates
 
-- [ ] API mapping documented for every Boy call site that crosses the engine boundary.
+- [ ] SDK submodule points to the exact commit recorded above.
+- [ ] Local backend still builds and remains the default.
+- [ ] SDK backend host build passes.
+- [ ] All Boy and SDK translation units pass the AArch64 compile check.
+- [ ] API mapping is documented for every Boy call site crossing the engine boundary.
 - [ ] No duplicate or conflicting engine symbols are linked.
-- [ ] Host build and existing Boy test suite pass.
-- [ ] AArch64 cross-build passes using the same SDK pin.
 - [ ] Audio render regression checks cover playback, slice changes, FX, split and sample-bank lifetime.
+- [ ] Full PortMaster AArch64 link passes with the intended SDL2 bundle.
 - [ ] Device test on the intended handheld/CFW confirms audio output and controller responsiveness.
-- [ ] SDK pin and provenance are visible in the Boy release metadata.
+- [ ] SDK pin and provenance are visible in Boy release metadata.
 
-## Why this is a separate step
+## Why this is separate
 
-The purpose of Boy is to prove the shared engine on another device class without slowing FM-1 2.0. Keeping the current Boy backend intact while the adapter is validated protects the existing contributor work and makes the SDK adoption measurable rather than cosmetic.
+Boy proves the shared engine on another device class without slowing FM-1 2.0. The FM-1 integration is now pinned to the same SDK revision, but Boy remains on its original local engine until the selectable SDK backend and adapter are proven. This protects the existing handheld implementation and makes SDK adoption measurable rather than cosmetic.
