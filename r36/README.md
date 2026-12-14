@@ -1,6 +1,6 @@
 # CHOPPAH BOY 0.6 — native runtime
 
-CHOPPAH BOY is a native SDL2 / PortMaster breakbeat instrument. It no longer embeds firmware, imports fm1-base, or simulates device hardware. Playback and FX run through caller-owned contexts from the CHOPPAH SDK.
+CHOPPAH BOY is a standalone SDL2 / PortMaster breakbeat instrument. The application owns its display, input, audio device, sample loading and storage. Playback and FX run through caller-owned contexts from the CHOPPAH SDK.
 
 ## Current native baseline
 
@@ -31,8 +31,8 @@ make aarch64 CROSS=/path/to/cross
 make port CROSS=/path/to/cross
 ```
 
-The archive contains the native BOY executable, launcher, controls and credits. It does not package firmware assets or simulator files.
+The archive contains the native BOY executable, launcher, controls and credits. It does not package external firmware or simulator files.
 
 ## Migration status
 
-This is the first native runtime baseline, not full feature parity. FX controls/pads, sequencer, MIDI, sample packs/codecs, editor, recorder, saves, mappings and the full performance UI are being ported as native BOY modules. They will not be reintroduced through firmware imports or a simulator.
+This is the first native runtime baseline, not full feature parity. FX controls/pads, sequencer, MIDI, sample packs/codecs, editor, recorder, saves, mappings and the full performance UI are being ported as native BOY modules. They will not be reintroduced through external firmware imports or a simulator.
