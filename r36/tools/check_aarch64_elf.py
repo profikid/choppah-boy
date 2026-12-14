@@ -18,7 +18,7 @@ def fail(message: str) -> None:
 
 def check_machine(binary: Path) -> None:
     header = readelf("-h", str(binary))
-    if not re.search(r"Machine:\\s+AArch64", header):
+    if not re.search(r"Machine:\s+AArch64", header):
         fail(f"{binary} is not an AArch64 ELF")
 
 
@@ -26,7 +26,7 @@ def max_glibc_requirement(binary: Path) -> tuple[int, int]:
     version_info = readelf("--version-info", str(binary))
     versions = [
         (int(major), int(minor))
-        for major, minor in re.findall(r"GLIBC_(\\d+)\\.(\\d+)", version_info)
+        for major, minor in re.findall(r"GLIBC_(\d+)\.(\d+)", version_info)
     ]
     if not versions:
         fail(f"no GLIBC symbol-version requirements found in {binary}")
@@ -50,7 +50,7 @@ def main() -> None:
         fail("expected the glibc AArch64 dynamic loader")
 
     dynamic = readelf("-d", str(binary))
-    needed = set(re.findall(r"Shared library: \\[(.*?)\\]", dynamic))
+    needed = set(re.findall(r"Shared library: \[(.*?)\]", dynamic))
     if "libSDL2-2.0.so.0" not in needed:
         fail(f"PortMaster SDL2 SONAME missing from DT_NEEDED: {sorted(needed)}")
 
