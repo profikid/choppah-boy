@@ -346,6 +346,8 @@ static void browse(int direction){if(!nfiles)return;selected=(selected+nfiles+(d
 static int pad_for_key(SDL_Keycode k){switch(k){case SDLK_q:return 0;case SDLK_w:return 1;case SDLK_e:return 2;case SDLK_r:return 3;default:return -1;}}
 static void action(SDL_Keycode k){
  if(k==SDLK_ESCAPE)running=0;
+ else if(k==SDLK_F5)save_state();
+ else if(k==SDLK_F9)load_state();
  else if(k==SDLK_f){fx_page=!fx_page;seq_page=0;message(fx_page?"FX chain":"Performance");}
  else if(k==SDLK_s){seq_page=!seq_page;fx_page=0;message(seq_page?"Step sequencer":"Performance");}
  else if(k==SDLK_SPACE){playing=!playing;SDL_LockMutex(lock);brk_play_ctx(engine,playing);SDL_UnlockMutex(lock);message(playing?"Playing":"Stopped");}
@@ -392,7 +394,7 @@ int main(int argc,char**argv){
  if(!ren){fprintf(stderr,"renderer: %s\n",SDL_GetError());return 1;}
  SDL_AudioSpec want,have;SDL_zero(want);want.freq=44100;want.format=AUDIO_S16SYS;want.channels=2;want.samples=512;want.callback=audio_cb;
  audio=SDL_OpenAudioDevice(NULL,0,&want,&have,0);if(!audio){fprintf(stderr,"audio: %s\n",SDL_GetError());return 1;}
- scan();SDL_PauseAudioDevice(audio,0);
+ scan();load_state();SDL_PauseAudioDevice(audio,0);
  while(running){
   SDL_Event e;
   while(SDL_PollEvent(&e)){
@@ -429,5 +431,5 @@ int main(int argc,char**argv){
   }
   draw();SDL_Delay(8);if(smoke)running=0;
  }
- SDL_Delay(30);SDL_PauseAudioDevice(audio,1);SDL_CloseAudioDevice(audio);if(controller)SDL_GameControllerClose(controller);SDL_DestroyRenderer(ren);SDL_DestroyWindow(win);SDL_DestroyMutex(lock);SDL_Quit();free(pcm);free(dub_mem);free(fx_pool_mem);free(engine_mem);free(fx_mem);return 0;
+ save_state();SDL_Delay(30);SDL_PauseAudioDevice(audio,1);SDL_CloseAudioDevice(audio);if(controller)SDL_GameControllerClose(controller);SDL_DestroyRenderer(ren);SDL_DestroyWindow(win);SDL_DestroyMutex(lock);SDL_Quit();free(pcm);free(dub_mem);free(fx_pool_mem);free(engine_mem);free(fx_mem);return 0;
 }
