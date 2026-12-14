@@ -1,4 +1,7 @@
 name: Native BOY
+permissions:
+  contents: write
+
 on:
   push:
     branches: [main]
@@ -12,7 +15,7 @@ jobs:
         with:
           submodules: recursive
       - name: Install native dependencies
-        run: sudo apt-get update && sudo apt-get install -y build-essential libsdl2-dev
+        run: sudo apt-get update && sudo apt-get install -y build-essential libsdl2-dev xvfb python3-pil
       - name: Build native BOY
         working-directory: r36
         run: make clean host sdk-native-smoke audio-regression
@@ -43,6 +46,65 @@ jobs:
           SDL_VIDEODRIVER: dummy
           SDL_AUDIODRIVER: dummy
         run: ./build/choppah.host --smoke
+      - name: Prepare deterministic screenshot sample
+        run: |
+          mkdir -p r36/build/screenshot-samples docs/imgs
+          python3 - <<'PY'
+          import math, struct, wave
+          from pathlib import Path
+          path = Path("r36/build/screenshot-samples/demo-break.wav")
+          rate = 44100
+          frames = []
+          for i in range(rate * 2):
+              t = i / rate
+              phase = (i % (rate // 2)) / (rate // 2)
+              envelope = max(0.0, 1.0 - phase) ** 1.7
+              kick = math.sin(2 * math.pi * (58 - 24 * phase) * t) * (0.8 if phase < 0.16 else 0.0)
+              snare = (math.sin(2 * math.pi * 185 * t) + 0.45 * math.sin(2 * math.pi * 3200 * t)) * (0.28 if 0.48 < phase < 0.62 else 0.0)
+              hats = math.sin(2 * math.pi * 7300 * t) * (0.08 if i % (rate // 8) < rate // 80 else 0.0)
+              sample = max(-1.0, min(1.0, envelope * (kick + snare + hats)))
+              frames.append(struct.pack("<h", int(sample * 26000)))
+          with wave.open(str(path), "wb") as out:
+              out.setnchannels(1)
+              out.setsampwidth(2)
+              out.setframerate(rate)
+              out.writeframes(b"".join(frames))
+          PY
+      - name: Capture native SDL2 application screens
+        working-directory: r36
+        env:
+          SDL_VIDEODRIVER: x11
+          SDL_AUDIODRIVER: dummy
+          CHOPPAH_SAMPLES: ${{ github.workspace }}/r36/build/screenshot-samples
+          CHOPPAH_DATA: ${{ github.workspace }}/r36/build/screenshot-data
+        run: xvfb-run -a ./build/choppah.host --capture-screenshots "$GITHUB_WORKSPACE/docs/imgs"
+      - name: Convert captures to optimized PNG
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          from PIL import Image
+          for bmp in sorted(Path("docs/imgs").glob("*.bmp")):
+              Image.open(bmp).convert("RGB").save(bmp.with_suffix(".png"), optimize=True)
+              bmp.unlink()
+          PY
+      - name: Upload screenshot artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: choppah-boy-app-screenshots
+          path: docs/imgs/*.png
+          if-no-files-found: error
+      - name: Commit screenshots on main
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/imgs/*.png
+          if git diff --cached --quiet; then
+            echo "Screenshots are already up to date."
+            exit 0
+          fi
+          git commit -m "docs: refresh native Choppah Boy screenshots"
+          git push
 
   portmaster-aarch64:
     runs-on: ubuntu-latest
