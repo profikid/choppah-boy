@@ -76,7 +76,7 @@ source_files = [
 for path in source_files:
     content = path.read_text(encoding="utf-8", errors="replace")
     rel = path.relative_to(REPO).as_posix()
-    code = re.sub(r"/\\*.*?\\*/|//[^\\n]*", "", content, flags=re.DOTALL)
+    code = re.sub(r"/\*.*?\*/|//[^\n]*", "", content, flags=re.DOTALL)
     forbidden = re.search(
         r"(?:fm1-base|plat_host|PLAT_WEB|fm1/|simulator)",
         code,
