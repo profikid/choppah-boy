@@ -33,7 +33,7 @@ SDL_LIBS := $(shell pkg-config --libs sdl2)
 host: build/choppah.host
 build/choppah.host: native_main.c $(SDK_SRC)
 	@mkdir -p build
-	$(CC) -O2 -std=c99 $(WARN) $(SDK_FLAGS) $(sdl2-config --cflags) -o $@ native_main.c $(SDK_SRC) $(sdl2-config --libs) -lm -lpthread
+	$(CC) -O2 -std=c99 $(WARN) $(SDK_FLAGS) $(SDL_CFLAGS) -o $@ native_main.c $(SDK_SRC) $(SDL_LIBS) -lm -lpthread
 	@! nm -a $@ | grep -E "default_context|fx_engine" || { echo "legacy singleton state found in BOY"; exit 1; }
 
 aarch64: build/choppah.aarch64
