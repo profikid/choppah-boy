@@ -38,8 +38,8 @@ SDK_SRC := \
   $(SDK)/src/engine/brk_math.c \
   $(SDK)/src/engine/brk_split.c
 SDK_FLAGS := -DCHOPPAH_NO_LEGACY_DEFAULT_CONTEXT=1 -I$(SDK)/include
-SDL_CFLAGS := $(shell pkg-config --cflags sdl2)
-SDL_LIBS := $(shell pkg-config --libs sdl2)
+SDL_CFLAGS := $(shell pkg-config --cflags sdl2 2>/dev/null)
+SDL_LIBS := $(shell pkg-config --libs sdl2 2>/dev/null)
 .PHONY: host aarch64 port sd clean sdk-native-smoke sdk-manifest-check
 sdk-manifest-check: check_sdk_manifest.py Makefile
 	python3 check_sdk_manifest.py
@@ -53,6 +53,9 @@ build/choppah.host: native_main.c $(SDK_SRC)
 aarch64: sdk-manifest-check build/choppah.aarch64
 build/choppah.aarch64: native_main.c $(SDK_SRC)
 	@test -n "$(ZIG)" || { echo "Install Zig or ziglang"; exit 2; }
+	@test -f "$(CROSS)/include/SDL2/SDL.h" || { echo "Missing PortMaster SDL2 headers under $(CROSS)/include/SDL2"; exit 2; }
+	@test -f "$(CROSS)/lib/libSDL2-2.0.so.0" || { echo "Missing PortMaster AArch64 SDL2 library under $(CROSS)/lib"; exit 2; }
+	@ln -sf libSDL2-2.0.so.0 "$(CROSS)/lib/libSDL2.so"
 	@mkdir -p build
 	$(ZIG) cc -target aarch64-linux-gnu.2.29 -mcpu=cortex_a35 -O2 -std=c99 $(WARN) $(SDK_FLAGS) -I$(CROSS)/include -I$(CROSS)/include/SDL2 -D_REENTRANT -o $@ native_main.c $(SDK_SRC) -L$(CROSS)/lib -lSDL2 -lm -lpthread -s
 
