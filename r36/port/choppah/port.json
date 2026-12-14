@@ -1,26 +1,17 @@
 {
- "version": 3,
- "name": "choppah-boy.zip",
- "items": [
-  "choppah-boy.sh",
-  "choppah"
- ],
- "attr": {
-  "title": "CHOPPAH BOY",
-  "porter": [
-   "Kim Schultz"
-  ],
-  "desc": "CHOPPAH BOY is Kim Schultz's PortMaster port and handheld redefinition of CHOPPAH by Laurens Profittlich. It brings the live breakbeat instrument to Linux handhelds with gamepad controls, adaptive screens, the original break engine, FX, split, arp, sequencer and recorder. Cut your own samples into packs; use 8 save slots and timed autosaves. Built for the R36 Ultra at 720x720; adapts from 240x240 to 1920x1080. Port by Kim Schultz - @kimschultz.jpg - kimschultz.com.br",
-  "genres": [
-   "music"
-  ],
-  "rtr": true,
-  "exp": true,
-  "runtime": null,
-  "reqs": [],
-  "arch": [
-   "aarch64"
-  ],
-  "inst": "Launch CHOPPAH BOY and play. Hold SELECT for pages, START to navigate, both for the R36 menu (save, load, sample editor, quit). Put WAV, MP3 or FLAC files in ports/choppah/samples or roms/music to cut your own breaks."
- }
+  "version": 3,
+  "name": "choppah-boy.zip",
+  "items": ["choppah-boy.sh", "choppah"],
+  "attr": {
+    "title": "CHOPPAH BOY",
+    "porter": ["Kim Schultz"],
+    "desc": "Native SDL2 breakbeat instrument for Linux handhelds. Uses the CHOPPAH SDK for playback and FX, with native gamepad controls and PCM WAV sample loading. Port by Kim Schultz - @kimschultz.jpg - kimschultz.com.br.",
+    "genres": ["music"],
+    "rtr": true,
+    "exp": true,
+    "runtime": null,
+    "reqs": [],
+    "arch": ["aarch64"],
+    "inst": "Launch CHOPPAH BOY from Ports. Place mono/stereo 16-bit PCM WAV files in ports/choppah/samples. Use D-pad and face buttons for slices, R1 for slices 9–16, Back to load and Start to play/stop."
+  }
 }
