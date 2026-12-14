@@ -52,3 +52,5 @@ jobs:
 
       - name: Compile SDK engine objects for AArch64 (not the full Boy app)
         run: make -C r36 sdk-aarch64-check ENGINE_BACKEND=sdk
+      - name: Compile full Boy application for AArch64 (no SDL2 link)
+        run: make -C r36 sdk-aarch64-app-check ENGINE_BACKEND=sdk
