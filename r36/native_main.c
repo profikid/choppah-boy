@@ -43,6 +43,8 @@ static unsigned seq_selected;
 static uint8_t pad_held[BRK_PAD_V];
 static brk_fxslot_t *fx_slot(unsigned slot);
 static int16_t *pcm;
+#define WAVE_BINS 512u
+static uint16_t wave_peak[WAVE_BINS];
 static brk_break_t bank;
 static sample_file_t files[MAX_FILES];
 static unsigned nfiles, selected;
@@ -103,6 +105,7 @@ static int load_wav(const char *path){
  memcpy(next,audio_data,(size_t)frames*sizeof(int16_t));
  if(converted)SDL_free(converted);SDL_FreeWAV(source_data);
  int16_t *old_pcm=pcm;pcm=next;memset(&bank,0,sizeof bank);
+ for(uint32_t b=0;b<WAVE_BINS;b++){uint32_t lo=(uint32_t)(((uint64_t)b*frames)/WAVE_BINS),hi=(uint32_t)(((uint64_t)(b+1u)*frames)/WAVE_BINS);uint16_t peak=0;for(uint32_t i=lo;i<hi;i++){int v=pcm[i];if(v<0)v=-v;if(v>peak)peak=(uint16_t)v;}wave_peak[b]=peak;}
  bank.pcm=pcm;bank.len=frames;bank.rate=44100u;bank.bpm_x100=(uint32_t)(bpm*100.0f);
  float bars_f=((float)frames*bpm)/(44100.0f*240.0f);
  uint32_t bars=(uint32_t)(bars_f+0.5f);if(bars<1u)bars=1u;if(bars>4u)bars=4u;bank.bars=bars;
@@ -155,10 +158,10 @@ static void draw_slice_editor(int w,int h,int scale){
  if(bank.pcm&&bank.len){
   int mid=(y0+y1)/2,half=(y1-y0)/2-8*scale;SDL_SetRenderDrawColor(ren,120,105,90,255);
   for(int x=x0+1;x<x1-1;x++){
-   uint32_t begin=(uint32_t)(((uint64_t)(x-x0)*bank.len)/(uint32_t)(x1-x0));
-   uint32_t end=(uint32_t)(((uint64_t)(x-x0+1)*bank.len)/(uint32_t)(x1-x0));
-   if(end<=begin)end=begin+1;if(end>bank.len)end=bank.len;
-   int peak=0;for(uint32_t i=begin;i<end;i++){int v=bank.pcm[i];if(v<0)v=-v;if(v>peak)peak=v;}
+   uint32_t begin=(uint32_t)(((uint64_t)(x-x0)*WAVE_BINS)/(uint32_t)(x1-x0));
+   uint32_t end=(uint32_t)(((uint64_t)(x-x0+1)*WAVE_BINS)/(uint32_t)(x1-x0));
+   if(end<=begin)end=begin+1u;if(end>WAVE_BINS)end=WAVE_BINS;
+   uint16_t peak=0;for(uint32_t i=begin;i<end;i++)if(wave_peak[i]>peak)peak=wave_peak[i];
    int amp=(int)((int64_t)peak*half/32768);SDL_RenderDrawLine(ren,x,mid-amp,x,mid+amp);
   }
   for(unsigned i=0;i<=16;i++){
