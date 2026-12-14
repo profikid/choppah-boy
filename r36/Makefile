@@ -11,21 +11,32 @@ WARN := -Wall -Wextra -Wno-unused-parameter
 SDK_SRC := \
   $(SDK)/src/engine/adpcm.c \
   $(SDK)/src/engine/brk.c \
-  $(SDK)/src/engine/brk_context.c \
-  $(SDK)/src/engine/brk_defaults.c \
-  $(SDK)/src/engine/brk_fx.c \
-  $(SDK)/src/engine/brk_fx_defaults.c \
-  $(SDK)/src/engine/brk_fx_filter.c \
-  $(SDK)/src/engine/brk_fx_presets.c \
-  $(SDK)/src/engine/brk_generator.c \
-  $(SDK)/src/engine/brk_handoff.c \
-  $(SDK)/src/engine/brk_layer_api.c \
-  $(SDK)/src/engine/brk_layer_render.c \
-  $(SDK)/src/engine/brk_math.c \
+  $(SDK)/src/engine/brk_render.c \
+  $(SDK)/src/engine/brk_pad.c \
+  $(SDK)/src/engine/brk_modifier.c \
+  $(SDK)/src/engine/brk_voice.c \
   $(SDK)/src/engine/brk_scheduler.c \
   $(SDK)/src/engine/brk_scratch.c \
-  $(SDK)/src/engine/brk_split.c \
-  $(SDK)/src/engine/brk_voice_render.c
+  $(SDK)/src/engine/brk_generator.c \
+  $(SDK)/src/engine/brk_context.c \
+  $(SDK)/src/engine/brk_handoff.c \
+  $(SDK)/src/engine/brk_voice_render.c \
+  $(SDK)/src/engine/brk_layer_render.c \
+  $(SDK)/src/engine/brk_layer_api.c \
+  $(SDK)/src/engine/brk_defaults.c \
+  $(SDK)/src/engine/brk_fx.c \
+  $(SDK)/src/engine/brk_fx_chain.c \
+  $(SDK)/src/engine/brk_fx_context.c \
+  $(SDK)/src/engine/brk_fx_render.c \
+  $(SDK)/src/engine/brk_fx_slot_config.c \
+  $(SDK)/src/engine/brk_fx_modulation.c \
+  $(SDK)/src/engine/brk_fx_delay.c \
+  $(SDK)/src/engine/brk_fx_reverb.c \
+  $(SDK)/src/engine/brk_fx_presets.c \
+  $(SDK)/src/engine/brk_fx_filter.c \
+  $(SDK)/src/engine/brk_fx_defaults.c \
+  $(SDK)/src/engine/brk_math.c \
+  $(SDK)/src/engine/brk_split.c
 SDK_FLAGS := -DCHOPPAH_NO_LEGACY_DEFAULT_CONTEXT=1 -I$(SDK)/include
 SDL_CFLAGS := $(shell pkg-config --cflags sdl2)
 SDL_LIBS := $(shell pkg-config --libs sdl2)
