@@ -655,6 +655,7 @@ static void action(SDL_Keycode k){
  else if(k==SDLK_s){seq_page=!seq_page;slice_page=0;fx_page=0;message(seq_page?"Step sequencer":"Performance");}
  else if(k==SDLK_c){slice_page=!slice_page;seq_page=0;fx_page=0;message(slice_page?"Slice editor":"Performance");}
  else if(k==SDLK_SPACE){playing=!playing;SDL_LockMutex(lock);brk_play_ctx(engine,playing);SDL_UnlockMutex(lock);message(playing?"Playing":"Stopped");}
+ else if(k==SDLK_m)record_toggle();
  else if(slice_page){
   if(k==SDLK_LEFT||k==SDLK_LEFTBRACKET)slice_boundary_select(-1);
   else if(k==SDLK_RIGHT||k==SDLK_RIGHTBRACKET)slice_boundary_select(1);
@@ -734,7 +735,7 @@ int main(int argc,char**argv){
      case SDL_CONTROLLER_BUTTON_RIGHTSHOULDER:upper_slices=down;break;
      case SDL_CONTROLLER_BUTTON_START:if(down)action(SDLK_SPACE);break;
      case SDL_CONTROLLER_BUTTON_GUIDE:if(down)action(SDLK_ESCAPE);break;
-     case SDL_CONTROLLER_BUTTON_BACK:if(down)action(SDLK_RETURN);break;
+     case SDL_CONTROLLER_BUTTON_BACK:if(down){if(lower_pads)record_toggle();else action(SDLK_RETURN);}break;
      case SDL_CONTROLLER_BUTTON_DPAD_LEFT:if(fx_page){if(down)fx_select(-1);}else if(seq_page){if(down)seq_select(-1);}else if(slice_page){if(down)slice_boundary_select(-1);}else slice_action((upper_slices?8:0)+0,down);break;
      case SDL_CONTROLLER_BUTTON_DPAD_UP:if(fx_page){if(down)fx_mix(0.05f);}else if(seq_page){if(down)seq_slice(1);}else if(slice_page){if(down)slice_boundary_move(1,upper_slices);}else slice_action((upper_slices?8:0)+1,down);break;
      case SDL_CONTROLLER_BUTTON_DPAD_RIGHT:if(fx_page){if(down)fx_select(1);}else if(seq_page){if(down)seq_select(1);}else if(slice_page){if(down)slice_boundary_select(1);}else slice_action((upper_slices?8:0)+2,down);break;
@@ -750,7 +751,7 @@ int main(int argc,char**argv){
     else if(e.caxis.axis==SDL_CONTROLLER_AXIS_LEFTY){int v=e.caxis.value;if(fx_page){if(v>16000&&axis_y<=16000)fx_mix(-0.05f);else if(v< -16000&&axis_y>=-16000)fx_mix(0.05f);}else if(seq_page){if(v>16000&&axis_y<=16000)seq_slice(-1);else if(v< -16000&&axis_y>=-16000)seq_slice(1);}else{if(v>16000&&axis_y<=16000)browse(1);else if(v< -16000&&axis_y>=-16000)browse(-1);}axis_y=v;}
    }
   }
-  midi_poll();draw();SDL_Delay(8);if(smoke)running=0;
+  midi_poll();record_drain();draw();SDL_Delay(8);if(smoke)running=0;
  }
- save_state();midi_shutdown();SDL_Delay(30);SDL_PauseAudioDevice(audio,1);SDL_CloseAudioDevice(audio);if(controller)SDL_GameControllerClose(controller);SDL_DestroyRenderer(ren);SDL_DestroyWindow(win);SDL_DestroyMutex(lock);SDL_Quit();free(pcm);free(dub_mem);free(fx_pool_mem);free(engine_mem);free(fx_mem);return 0;
+ record_stop();save_state();midi_shutdown();SDL_Delay(30);SDL_PauseAudioDevice(audio,1);SDL_CloseAudioDevice(audio);if(controller)SDL_GameControllerClose(controller);SDL_DestroyRenderer(ren);SDL_DestroyWindow(win);SDL_DestroyMutex(lock);SDL_Quit();free(pcm);free(dub_mem);free(fx_pool_mem);free(engine_mem);free(fx_mem);return 0;
 }
