@@ -31,6 +31,7 @@ int main(void)
     void *fx_memory = aligned_storage(fx_bytes, 8u, &fx_allocation);
     brk_engine_context_t *engine;
     brk_fx_context_t *fx;
+    brk_step_t step = {0}, step_read = {0};
     float mono[128] = {0};
     float left[128] = {0};
     float right[128] = {0};
@@ -46,6 +47,14 @@ int main(void)
     fx = brk_fx_context_init(fx_memory, fx_bytes);
     if (!engine || !fx) {
         fputs("SDK native smoke: context initialization failed\n", stderr);
+        goto done;
+    }
+
+    step.slice = 7; step.on = 1u; step.ratchet = 3u; step.prob = 75u;
+    brk_step_set_ctx(engine, 0u, &step);
+    brk_step_get_ctx(engine, 0u, &step_read);
+    if (step_read.slice != step.slice || step_read.on != step.on || step_read.ratchet != step.ratchet || step_read.prob != step.prob) {
+        fputs("SDK native smoke: sequencer context round-trip failed\\n", stderr);
         goto done;
     }
 
