@@ -20,11 +20,12 @@ Put mono/stereo 16-bit PCM WAV breaks in `r36/samples/`. The native sample reade
 ## Controls
 
 - Arrow keys: browse samples.
-- Enter / controller A: load selected sample.
+- Enter / controller Back: load selected sample.
 - Space / controller Start: play or stop.
-- 1–8: trigger slices.
+- 1–8: trigger slices; release the key to stop the held slice.
 - - / =: tempo down/up.
-- Escape / controller B: quit.
+- Escape: quit.
+- Controller D-pad + face buttons: trigger slices 1–8; hold R1 for slices 9–16.
 
 This is the native-runtime migration baseline. The SDK-backed playback path and native application shell are in place; the full feature set (FX UI, sequencer, editor, MIDI, saves, and the remaining source instrument workflows) is being ported incrementally. No legacy firmware code is kept as a fallback.
 
