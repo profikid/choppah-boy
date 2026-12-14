@@ -35,7 +35,7 @@ Boy's app is built as a single unity translation unit: `r36/main.c` includes the
 
 If `app_init` runs again (including a simulated reboot), the existing playback and FX contexts are reset before Boy rebinds its external work buffers. The buffers remain Boy-owned and are not allocated or freed in the audio callback. The adapter retains the original allocation pointers and releases both context blocks during normal shutdown, after the FM thread has joined and the SDL audio device has closed. The SDK exposes no separate context destructor; freeing caller-owned storage is the teardown.
 
-The adapter is now implemented. The SDK consumer workflow passes the desktop local build, desktop SDK build, SDK regression suite, AArch64 SDK engine-object compile, and full Boy unity-app AArch64 compile using extracted ARM64 SDL2 headers. The workflow now also attempts a full AArch64 executable link against the pinned PortMaster-oriented SDL2 bundle. Passing that link still does not prove audio parity against the local backend or physical handheld acceptance. The local backend remains the default until those gates pass.
+The adapter is now implemented. The SDK consumer workflow passes the desktop local build, desktop SDK build, SDK regression suite, AArch64 SDK engine-object compile, and full Boy unity-app AArch64 compile using extracted ARM64 SDL2 headers. The workflow now also performs a full AArch64 executable link against the pinned PortMaster-oriented SDL2 bundle. The first attempt exposed and fixed an object-directory collision: the compile-only unity object had been included by the linker's `*.o` glob, duplicating `main` and the bundled decoder symbols. The compile-only artifact now lives outside the link object directory, and the link check removes stale output before rebuilding. The corrected link result is pending. The local backend remains the default until those gates pass.
 
 ## Next migration work
 
@@ -56,7 +56,7 @@ Do not delete, overwrite or silently redirect Boy's current DSP source set.
 - [ ] All five SDK engine translation units pass the AArch64 compile check.
 - [x] Boy-owned adapter uses paired caller-owned playback/FX contexts; stateful app/UI calls are routed through the context API in the SDK build.
 - [x] Full Boy unity application translation unit compiles for AArch64 against extracted ARM64 SDL2 headers (compile-only; not a PortMaster link).
-- [ ] Full Boy application links for AArch64 against the pinned PortMaster-oriented SDL2 bundle (CI gate added; result pending).
+- [ ] Full Boy application links for AArch64 against the pinned PortMaster-oriented SDL2 bundle (CI gate added; corrected rerun pending).
 - [x] Stateful app/UI API mapping is implemented in the adapter; stateless defaults/math/split helpers remain direct utilities.
 - [ ] No duplicate or conflicting engine symbols are linked.
 - [ ] Audio render regression checks cover playback, slice changes, FX, split and sample-bank lifetime.
