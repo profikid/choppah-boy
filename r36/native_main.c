@@ -430,8 +430,8 @@ static int record_self_test(void){
  SDL_PauseAudioDevice(audio,0);SDL_Delay(120);record_stop();SDL_PauseAudioDevice(audio,1);
  FILE *fp=fopen(record_path,"rb");if(!fp)return 0;
  uint8_t h[44];int ok=fread(h,1,sizeof h,fp)==sizeof h;
- if(ok)ok=memcmp(h,"RIFF",4)==0&&memcmp(h+8,"WAVEfmt ",8)==0&&memcmp(h+36,"data",4)==0;
- if(ok){if(fseek(fp,0,SEEK_END)!=0)ok=0;else{long size=ftell(fp);ok=record_bytes>0u&&read_u32le(h+40)==record_bytes&&size==(long)(44u+record_bytes);}}
+ if(ok)ok=memcmp(h,"RIFF",4)==0&&memcmp(h+8,"WAVEfmt ",8)==0&&memcmp(h+36,"data",4)==0&&record_bytes>0u&&!record_failed&&!SDL_AtomicGet(&record_overflow);
+ if(ok){if(fseek(fp,0,SEEK_END)!=0)ok=0;else{long size=ftell(fp);ok=read_u32le(h+4)==36u+record_bytes&&read_u32le(h+40)==record_bytes&&size==(long)(44u+record_bytes);}}
  fclose(fp);remove(record_path);return ok;
 }
 
