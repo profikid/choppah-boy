@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: MPL-2.0 */
-/* A native, FM-1-independent consumer of the public CHOPPAH SDK context APIs.
- * This deliberately links no legacy default-instance facade and no platform simulator. */
+/* Native consumer of the public CHOPPAH SDK context APIs.
+ * Links no legacy default-instance facade or platform simulator. */
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
