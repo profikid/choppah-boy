@@ -75,7 +75,7 @@ sdk-aarch64-check: $(GEN)/r36_font.h
 	@test "$(ENGINE_BACKEND)" = "sdk" || { echo "Use ENGINE_BACKEND=sdk"; exit 2; }
 	@command -v $(firstword $(ZIG)) >/dev/null 2>&1 || { echo "Install Zig or the ziglang Python package"; exit 2; }
 	@for f in $(SRC) $(O2SRC); do \
-	  $(ZIG) cc -target aarch64-linux-gnu.2.29 -mcpu=cortex_a35 -O2 -std=gnu99 $(WARN) $(FWFLAGS) $(INC) $$(sdl2-config --cflags) -I/usr/include/$(gcc -print-multiarch) -fsyntax-only $f || exit 1; \
+	  $(ZIG) cc -target aarch64-linux-gnu -mcpu=cortex_a35 -O2 -std=gnu99 $(WARN) $(FWFLAGS) $(INC) $$(sdl2-config --cflags) -I/usr/include/$(gcc -print-multiarch) -fsyntax-only $f || exit 1; \
 	done
 
 port: build/choppah.aarch64
