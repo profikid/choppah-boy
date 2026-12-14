@@ -793,7 +793,7 @@ int main(int argc,char**argv){
    if(screen->id==BOY_SCREEN_FX_CHAIN)fx_selected=1u;
    else if(screen->id==BOY_SCREEN_SEQUENCER)seq_selected=4u;
    else if(screen->id==BOY_SCREEN_SLICE_EDITOR)slice_selected=5u;
-   if(manifest)fprintf(manifest,"%s\\t%s\\n",screen->slug,screen->title);
+   if(manifest)fprintf(manifest,"%s\t%s\n",screen->slug,screen->title);
    if(capture_screen(capture_dir,screen->slug)<0)failed=1;
   }
   if(manifest)fclose(manifest);
