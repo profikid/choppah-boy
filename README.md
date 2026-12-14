@@ -13,7 +13,7 @@ make host
 
 Requires a C99 compiler and SDL2 development libraries. For a PortMaster AArch64 build, install Zig and the PortMaster SDL2 cross-toolchain, then run `make aarch64 CROSS=/path/to/cross` and `make port`.
 
-Put WAV breaks in `r36/samples/`. SDL2 decodes supported WAV formats and BOY converts them to mono 44.1 kHz engine PCM; additional codecs and pack import are planned.
+Put WAV breaks in `r36/samples/`; organize them in pack subfolders if desired. BOY discovers WAVs up to two directory levels deep. SDL2 decodes supported WAV formats and BOY converts them to mono 44.1 kHz engine PCM; additional codecs and pack import are planned.
 
 ## Controls
 
