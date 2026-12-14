@@ -98,7 +98,7 @@ if header.is_file():
     }
     legacy = {name for name in declarations if not name.endswith("_ctx") and name not in stateless}
     for path in source_files:
-        content = path.read_text(encoding="utf-8", errors="replace")
+        content = re.sub(r"/\*.*?\*/|//[^\n]*", "", path.read_text(encoding="utf-8", errors="replace"), flags=re.DOTALL)
         for match in re.finditer(r"\b(brk_[A-Za-z0-9_]+)\s*\(", content):
             name = match.group(1)
             if name in legacy:
