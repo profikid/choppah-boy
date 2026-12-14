@@ -74,13 +74,14 @@ static int load_wav(const char *path){
  if(!next){if(converted)SDL_free(converted);SDL_FreeWAV(source_data);message("Sample memory allocation failed");return -1;}
  memcpy(next,audio_data,(size_t)frames*sizeof(int16_t));
  if(converted)SDL_free(converted);SDL_FreeWAV(source_data);
- free(pcm);pcm=next;memset(&bank,0,sizeof bank);
+ int16_t *old_pcm=pcm;pcm=next;memset(&bank,0,sizeof bank);
  bank.pcm=pcm;bank.len=frames;bank.rate=44100u;bank.bpm_x100=(uint32_t)(bpm*100.0f);
  float bars_f=((float)frames*bpm)/(44100.0f*240.0f);
  uint32_t bars=(uint32_t)(bars_f+0.5f);if(bars<1u)bars=1u;if(bars>4u)bars=4u;bank.bars=bars;
  bank.nslices=16u;for(uint32_t i=0;i<=16u;i++)bank.slice[i]=(uint32_t)(((uint64_t)frames*i)/16u);
  const char*n=strrchr(path,'/');n=n?n+1:path;snprintf(bank.name,sizeof bank.name,"%.12s",n);
  SDL_LockMutex(lock);brk_set_break_ctx(engine,&bank);brk_tempo_ctx(engine,bpm);SDL_UnlockMutex(lock);
+ free(old_pcm);
  snprintf(status,sizeof status,"Loaded %.120s",n);return 0;
 }
 static void audio_cb(void*u,Uint8*stream,int bytes){
