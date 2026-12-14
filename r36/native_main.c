@@ -35,6 +35,8 @@ static brk_fxx_t fx_more[BRK_FX_SLOTS];
 static brk_mbc_t fx_mbc[BRK_FX_SLOTS];
 static unsigned fx_selected;
 static int fx_page, lower_pads;
+static uint8_t pad_held[BRK_PAD_V];
+static brk_fxslot_t *fx_slot(unsigned slot);
 static int16_t *pcm;
 static brk_break_t bank;
 static sample_file_t files[MAX_FILES];
