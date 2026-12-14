@@ -13,7 +13,7 @@ Status: **in progress.** The production BOY executable still embeds the FM-1 fir
 
 ## Current repository facts
 
-- BOY has a pinned `sdk` submodule and an `fm1-base` submodule at `base`.
+- BOY pins `sdk` to `12dd0ad20cfa339959531878f98e300b69cf659a` (the current modular SDK revision) and still has an `fm1-base` submodule at `base`.
 - `r36/main.c` includes `base/host/plat_host.c`, which hosts the FM-1 firmware application. It reaches the firmware state directly.
 - `r36/Makefile` still builds from the firmware app and its generated headers. It has both a local DSP backend and an SDK backend.
 - The SDK backend currently uses the legacy default-instance API through the copied FM-1 app; it is not an independent native SDK application.
