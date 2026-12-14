@@ -23,6 +23,7 @@ CHOPPAH BOY is a native SDL2 application. It uses the handheld's SDL game-contro
 - C: open/close the waveform slice editor.
 - Left / right: select one of the 15 internal cut points.
 - Up / down: move the selected cut point while preserving ordered, non-overlapping slices.
+- Hold R1 + up/down: fine controller adjustment.
 - Page Up / Page Down: fine adjustment.
 - Custom cut points are included in session saves.
 
