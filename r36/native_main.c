@@ -19,10 +19,13 @@
 #include <unistd.h>
 #include <fcntl.h>
 #include <dirent.h>
+#include <time.h>
 
 #define BLOCK 256u
 #define MAX_FILES 512u
 #define PATH_CAP 1024u
+#define REC_RING_FRAMES 262144u
+#define REC_RING_MASK (REC_RING_FRAMES-1u)
 typedef struct { char path[PATH_CAP], name[256]; } sample_file_t;
 static SDL_Window *win;
 static SDL_Renderer *ren;
@@ -59,6 +62,12 @@ static uint8_t midi_status,midi_data[2],midi_needed,midi_have;
 static uint16_t midi_held;
 static uint64_t midi_last_clock,midi_clock_sum,midi_clock_frequency;
 static unsigned midi_clock_intervals;
+static int16_t record_ring[REC_RING_FRAMES*2u];
+static SDL_atomic_t record_read,record_write,record_enabled,record_overflow;
+static FILE *record_fp;
+static uint32_t record_bytes;
+static int record_failed;
+static char record_path[PATH_CAP];
 #define BOY_STATE_VERSION 2u
 typedef struct {
  char magic[8];
