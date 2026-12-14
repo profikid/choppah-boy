@@ -4,7 +4,7 @@ CHOPPAH BOY is a native SDL2 / PortMaster application. The CHOPPAH SDK is the so
 
 ## Architecture rules
 
-- **No FM-1 code or dependency.** Do not add fm1-base, firmware app sources, firmware UI, firmware platform code, host simulator, generated firmware headers, firmware build scripts, or FM-1 device abstractions.
+- Do not add external firmware app sources, device platform code, a host simulator, generated firmware headers, firmware build scripts, or device-specific firmware abstractions.
 - BOY owns SDL2 audio, video, input/gamepad, MIDI transport, sample file loading, sample lifetime, saves, settings, UI and PortMaster integration.
 - The SDK owns playback, sequencing, sample voices, split/layer behavior and DSP/FX.
 - Use caller-owned SDK playback and FX contexts only. Link the SDK context-only engine target / source set with `CHOPPAH_NO_LEGACY_DEFAULT_CONTEXT`; never use default-instance `brk_*` or `brk_fx_*` compatibility APIs.
