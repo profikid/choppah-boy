@@ -52,3 +52,6 @@ jobs:
 
       - name: Compile the complete SDK backend for AArch64
         run: make -C r36 sdk-aarch64-check ENGINE_BACKEND=sdk
+
+      - name: Build and run the native context-only SDK consumer
+        run: make -C r36 sdk-native-smoke

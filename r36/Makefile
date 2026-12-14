@@ -3,7 +3,8 @@
 #   make host ENGINE_BACKEND=local  desktop build using the preserved local DSP
 #   make host ENGINE_BACKEND=sdk    desktop build against the pinned public SDK
 #   make aarch64 ENGINE_BACKEND=... handheld binary (Zig + SDL2 from CROSS)
-#   make sdk-aarch64-check           compile the five SDK engine units for AArch64 (not a full app build)
+#   make sdk-aarch64-check           compile the complete SDK engine source set for AArch64 (not a full app build)
+#   make sdk-native-smoke             build and run an FM-1-independent SDK context consumer
 #   make port                        PortMaster zip
 #   make sd                          copy the port onto the SD card (SDCARD=...)
 #
@@ -28,7 +29,25 @@ ifeq ($(ENGINE_BACKEND),sdk)
 ifeq ($(wildcard $(SDK)/src/engine/brk.c),)
 $(error ENGINE_BACKEND=sdk requires the sdk submodule at $(SDK); run git submodule update --init sdk)
 endif
-O2SRC    := $(SDK)/src/engine/adpcm.c $(SDK)/src/engine/brk.c $(SDK)/src/engine/brk_fx.c $(SDK)/src/engine/brk_math.c $(SDK)/src/engine/brk_split.c
+O2SRC    := $(SDK)/src/engine/adpcm.c \
+  $(SDK)/src/engine/brk.c \
+  $(SDK)/src/engine/brk_api.c \
+  $(SDK)/src/engine/brk_context.c \
+  $(SDK)/src/engine/brk_defaults.c \
+  $(SDK)/src/engine/brk_fx.c \
+  $(SDK)/src/engine/brk_fx_api.c \
+  $(SDK)/src/engine/brk_fx_defaults.c \
+  $(SDK)/src/engine/brk_fx_filter.c \
+  $(SDK)/src/engine/brk_fx_presets.c \
+  $(SDK)/src/engine/brk_generator.c \
+  $(SDK)/src/engine/brk_handoff.c \
+  $(SDK)/src/engine/brk_layer_api.c \
+  $(SDK)/src/engine/brk_layer_render.c \
+  $(SDK)/src/engine/brk_math.c \
+  $(SDK)/src/engine/brk_scheduler.c \
+  $(SDK)/src/engine/brk_scratch.c \
+  $(SDK)/src/engine/brk_split.c \
+  $(SDK)/src/engine/brk_voice_render.c
 # The SDK's namespaced headers must win over the preserved flat compatibility headers in app/dsp.
 INC      := -I$(SDK)/include/choppah/engine -I$(SDK)/include $(INC)
 else ifeq ($(ENGINE_BACKEND),local)
@@ -37,13 +56,34 @@ else
 $(error Unknown ENGINE_BACKEND '$(ENGINE_BACKEND)'; use local or sdk)
 endif
 
+# Native consumer target: only SDK engine sources and public headers. In particular, do not link
+# brk_api.c / brk_fx_api.c (the legacy default-instance facades), app/, base/ or plat_host.c.
+SDK_NATIVE_SRC := \
+  $(SDK)/src/engine/adpcm.c \
+  $(SDK)/src/engine/brk.c \
+  $(SDK)/src/engine/brk_context.c \
+  $(SDK)/src/engine/brk_defaults.c \
+  $(SDK)/src/engine/brk_fx.c \
+  $(SDK)/src/engine/brk_fx_defaults.c \
+  $(SDK)/src/engine/brk_fx_filter.c \
+  $(SDK)/src/engine/brk_fx_presets.c \
+  $(SDK)/src/engine/brk_generator.c \
+  $(SDK)/src/engine/brk_handoff.c \
+  $(SDK)/src/engine/brk_layer_api.c \
+  $(SDK)/src/engine/brk_layer_render.c \
+  $(SDK)/src/engine/brk_math.c \
+  $(SDK)/src/engine/brk_scheduler.c \
+  $(SDK)/src/engine/brk_scratch.c \
+  $(SDK)/src/engine/brk_split.c \
+  $(SDK)/src/engine/brk_voice_render.c
+
 O2HOST   := build/o2host-$(ENGINE_BACKEND)
 O2ARM    := build/o2arm-$(ENGINE_BACKEND)
 BACKEND_STAMP := build/.engine-backend-$(ENGINE_BACKEND)
 SRC      := main.c input.c saves.c bank.c draw.c view.c editor.c menu.c
 WARN     := -Wall -Wno-unused-function -Wno-unused-parameter -Wno-unused-variable -Wno-sign-compare -Wno-missing-field-initializers
 
-.PHONY: host aarch64 sdk-aarch64-check port sd clean font
+.PHONY: host aarch64 sdk-aarch64-check sdk-native-smoke port sd clean font
 
 font: $(GEN)/r36_font.h
 $(GEN)/r36_font.h: tools/gen_font.py
@@ -78,6 +118,17 @@ sdk-aarch64-check:
 	@for f in $(O2SRC); do \
 	  $(ZIG) cc -target aarch64-linux-gnu -mcpu=cortex_a35 -O2 -std=c99 $(FWFLAGS) $(INC) -c $$f -o $(O2ARM)/$$(basename $$f .c).o || exit 1; \
 	done
+
+# Build and execute a real context-based SDK client with no FM-1 platform or compatibility facade.
+sdk-native-smoke: build/sdk-native-smoke
+	./build/sdk-native-smoke
+
+build/sdk-native-smoke: sdk_native_smoke.c $(SDK_NATIVE_SRC)
+	@test -f "$(SDK)/include/choppah/engine/brk_context.h" || { echo "Initialize the sdk submodule first"; exit 2; }
+	@mkdir -p build
+	$(CC) -O2 -std=c99 -Wall -Wextra -DCHOPPAH_NO_LEGACY_DEFAULT_CONTEXT=1 -I$(SDK)/include -o $@ sdk_native_smoke.c $(SDK_NATIVE_SRC) -lm
+	@! nm -a $@ | grep -E 'default_context|fx_engine' || { echo "Legacy default engine state leaked into the native SDK consumer"; exit 1; }
+
 port: build/choppah.aarch64
 	rm -rf build/port && mkdir -p build/port/choppah dist
 	cp port/choppah-boy.sh build/port/
