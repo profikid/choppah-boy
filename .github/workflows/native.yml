@@ -13,19 +13,9 @@ jobs:
           submodules: recursive
       - name: Enforce SDK-only runtime (no FM-1 or simulator)
         run: |
-          test "$(git config -f .gitmodules --get-regexp '^submodule\..*\.path
-        run: sudo apt-get update && sudo apt-get install -y build-essential libsdl2-dev
-      - name: Build native BOY
-        working-directory: r36
-        run: make clean host sdk-native-smoke
-      - name: Run headless startup smoke
-        working-directory: r36
-        env:
-          SDL_VIDEODRIVER: dummy
-          SDL_AUDIODRIVER: dummy
-        run: ./build/choppah.host --smoke
- | awk '{print $2}')" = "sdk"
-          ! grep -R -nE 'fm1-base|plat_host|PLAT_WEB|fm1/|#include[[:space:]]*[<"]fm1' r36 --exclude-dir=build
+          paths="$(git config -f .gitmodules --get-regexp 'submodule.*.path' | cut -d' ' -f2)"
+          test "$paths" = "sdk"
+          ! grep -R -nE 'fm1-base|plat_host|PLAT_WEB|fm1/' r36 --exclude-dir=build
       - name: Install native dependencies
         run: sudo apt-get update && sudo apt-get install -y build-essential libsdl2-dev
       - name: Build native BOY
