@@ -69,7 +69,7 @@ if "CHOPPAH_NO_LEGACY_DEFAULT_CONTEXT=1" not in makefile:
 source_files = [
     path for path in ROOT.rglob("*")
     if path.is_file()
-    and path.suffix.lower() in {".c", ".h"}
+    and path.suffix.lower() in {".c", ".h", ".inc"}
     and "build" not in path.parts
     and "dist" not in path.parts
 ]

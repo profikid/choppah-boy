@@ -38,6 +38,7 @@ SDK_SRC := \
   $(SDK)/src/engine/brk_math.c \
   $(SDK)/src/engine/brk_split.c
 SDK_FLAGS := -DCHOPPAH_NO_LEGACY_DEFAULT_CONTEXT=1 -I$(SDK)/include
+BOY_IMPL := app/sample_browser.inc app/audio_callback.inc app/ui_render.inc app/fx_setup.inc app/session_recording.inc app/fx_controls.inc app/midi.inc app/sequencer.inc app/input.inc
 SDL_CFLAGS := $(shell pkg-config --cflags sdl2 2>/dev/null)
 SDL_LIBS := $(shell pkg-config --libs sdl2 2>/dev/null)
 .PHONY: host aarch64 port sd clean sdk-native-smoke sdk-manifest-check sdk-audit audio-regression
@@ -48,13 +49,13 @@ sdk-manifest-check: check_sdk_manifest.py Makefile
 	python3 check_sdk_manifest.py
 
 host: sdk-audit sdk-manifest-check build/choppah.host
-build/choppah.host: native_main.c $(SDK_SRC)
+build/choppah.host: native_main.c $(BOY_IMPL) $(SDK_SRC)
 	@mkdir -p build
 	$(CC) -O2 -std=c99 $(WARN) $(SDK_FLAGS) $(SDL_CFLAGS) -o $@ native_main.c $(SDK_SRC) $(SDL_LIBS) -lm -lpthread
 	@! nm -a $@ | grep -E "default_context|fx_engine" || { echo "legacy singleton state found in BOY"; exit 1; }
 
 aarch64: sdk-audit sdk-manifest-check build/choppah.aarch64
-build/choppah.aarch64: native_main.c $(SDK_SRC)
+build/choppah.aarch64: native_main.c $(BOY_IMPL) $(SDK_SRC)
 	@test -n "$(ZIG)" || { echo "Install Zig or ziglang"; exit 2; }
 	@test -f "$(CROSS)/include/SDL2/SDL.h" || { echo "Missing PortMaster SDL2 headers under $(CROSS)/include/SDL2"; exit 2; }
 	@test -f "$(CROSS)/lib/libSDL2-2.0.so.0" || { echo "Missing PortMaster AArch64 SDL2 library under $(CROSS)/lib"; exit 2; }
