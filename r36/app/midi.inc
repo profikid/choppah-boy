@@ -5,15 +5,6 @@ static void midi_release_notes(void){
  midi_held=0;
 }
 static void midi_clock_reset(void){midi_last_clock=0;midi_clock_sum=0;midi_clock_intervals=0;}
-static void midi_set_tempo(float value){
- if(value<60.0f)value=60.0f;
- if(value>200.0f)value=200.0f;
- bpm=value;
- SDL_LockMutex(lock);
- brk_tempo_ctx(engine,bpm);
- brk_fx_tempo_ctx(fx,bpm);
- SDL_UnlockMutex(lock);
-}
 static void midi_realtime(uint8_t byte){
  if(byte==0xF8u){
   if(!midi_clock_frequency)return;
@@ -23,7 +14,7 @@ static void midi_realtime(uint8_t byte){
    midi_clock_intervals++;
    if(midi_clock_intervals>=24u&&midi_clock_sum){
     float next=(float)((60.0*(double)midi_clock_frequency*24.0)/(double)midi_clock_sum);
-    midi_set_tempo(next);
+    set_tempo(next);
     midi_clock_sum=0;
     midi_clock_intervals=0;
    }

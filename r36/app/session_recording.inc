@@ -1,8 +1,13 @@
 /* SPDX-License-Identifier: MPL-2.0 */
 /* Private session recording implementation fragment; included by native_main.c. */
+/* The session is session.bin. state.bin belongs to CHOPPAH BOY 0.5, which shares this folder: it holds that version's
+ * whole memory (settings, patterns, the pack), so it is only ever read here, never written. */
+static int data_file_path(char *path,size_t cap,const char *name){
+ int n=snprintf(path,cap,"%s/%s",data_dir,name);return n>0&&(size_t)n<cap?0:-1;
+}
 static int state_file_path(char *path,size_t cap){
  if(mkdir(data_dir,0755)<0&&errno!=EEXIST)return -1;
- int n=snprintf(path,cap,"%s/state.bin",data_dir);return n>0&&(size_t)n<cap?0:-1;
+ return data_file_path(path,cap,"session.bin");
 }
 static void put_u16le(uint8_t *p,uint16_t v){p[0]=(uint8_t)v;p[1]=(uint8_t)(v>>8);}
 static void put_u32le(uint8_t *p,uint32_t v){p[0]=(uint8_t)v;p[1]=(uint8_t)(v>>8);p[2]=(uint8_t)(v>>16);p[3]=(uint8_t)(v>>24);}
@@ -97,11 +102,24 @@ static void save_state(void){
  }
  message("Session saved");
 }
+static int read_state(const char *path,boy_state_t *st){        /* 1 read, 0 not there, -1 not a session of this version */
+ FILE *fp=fopen(path,"rb");if(!fp)return errno==ENOENT?0:-1;
+ size_t got=fread(st,1,sizeof *st,fp);int extra=fgetc(fp);int read_error=ferror(fp);fclose(fp);
+ return got==sizeof *st&&extra==EOF&&!read_error&&memcmp(st->magic,"CHOPPAH",7)==0&&st->version==BOY_STATE_VERSION?1:-1;
+}
 static void load_state(void){
- boy_state_t st;char path[PATH_CAP];if(state_file_path(path,sizeof path)<0)return;
- FILE *fp=fopen(path,"rb");if(!fp){message("New session");return;}
- size_t got=fread(&st,1,sizeof st,fp);int extra=fgetc(fp);int read_error=ferror(fp);fclose(fp);
- if(got!=sizeof st||extra!=EOF||read_error||memcmp(st.magic,"CHOPPAH",7)!=0||st.version!=BOY_STATE_VERSION){message("Session file is incompatible");return;}
+ boy_state_t st;char path[PATH_CAP],other[PATH_CAP];if(state_file_path(path,sizeof path)<0)return;
+ int found=read_state(path,&st);
+ if(found<0){                                             /* another version's, or damaged: put aside, not overwritten */
+  if(data_file_path(other,sizeof other,"session.bin.old")==0&&rename(path,other)==0)message("Session not readable: kept as session.bin.old");
+  else message("Session file is incompatible");
+  return;
+ }
+ if(!found){                                              /* test builds of 0.6 kept their session in state.bin */
+  if(data_file_path(other,sizeof other,"state.bin")<0)return;
+  found=read_state(other,&st);
+  if(found<=0){if(nfiles)message(found<0?"New session (0.5's is kept)":"New session");return;}
+ }
  if(st.bpm>=60.0f&&st.bpm<=200.0f&&st.bpm==st.bpm)bpm=st.bpm;
  fx_settings=st.fx;memcpy(fx_ext,st.ext,sizeof fx_ext);memcpy(fx_more,st.more,sizeof fx_more);memcpy(fx_mbc,st.mbc,sizeof fx_mbc);memcpy(fx_pads,st.pads,sizeof fx_pads);
  fx_settings.wet=unit_value(fx_settings.wet);fx_settings.dj=signed_unit(fx_settings.dj);
@@ -143,7 +161,7 @@ static void load_state(void){
  SDL_UnlockMutex(lock);
  fx_commit();
  st.sample_name[sizeof st.sample_name-1]=0;
- for(unsigned i=0;i<nfiles;i++)if(st.sample_name[0]&&strcmp(files[i].name,st.sample_name)==0){selected=i;load_wav(files[i].path);break;}
+ for(unsigned i=0;i<nfiles;i++)if(st.sample_name[0]&&strcmp(files[i].name,st.sample_name)==0){selected=i;load_wav(files[i].path,1);break;}
  if(bank.pcm&&st.slice[0]==0u&&st.slice[16]==bank.len){int valid=1;for(unsigned i=1;i<=16;i++)if(st.slice[i]<=st.slice[i-1]||st.slice[i]>bank.len)valid=0;if(valid){memcpy(bank.slice,st.slice,sizeof bank.slice);SDL_LockMutex(lock);brk_set_break_ctx(engine,&bank);SDL_UnlockMutex(lock);}}
  message("Session restored");
 }

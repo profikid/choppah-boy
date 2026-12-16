@@ -17,3 +17,10 @@ static void fx_mix(float delta){brk_fxslot_t *slot=fx_slot(fx_selected);slot->mi
 static void fx_wet(float delta){fx_settings.wet+=delta;if(fx_settings.wet<0)fx_settings.wet=0;if(fx_settings.wet>1)fx_settings.wet=1;fx_commit();}
 static void fx_pad_action(unsigned pad,int down){if(pad>=BRK_PAD_V)return;pad_held[pad]=(uint8_t)down;SDL_LockMutex(lock);brk_fx_set_pad_ctx(fx,pad,&fx_pads[pad],(uint32_t)down);SDL_UnlockMutex(lock);}
 static void slice_action(int slice,int down){SDL_LockMutex(lock);brk_key_ctx(engine,slice,down);SDL_UnlockMutex(lock);}
+static void set_tempo(float value){
+ if(value<60.0f)value=60.0f;
+ if(value>200.0f)value=200.0f;
+ bpm=value;
+ SDL_LockMutex(lock);brk_tempo_ctx(engine,bpm);brk_fx_tempo_ctx(fx,bpm);SDL_UnlockMutex(lock);
+}
+static void nudge_tempo(float delta){set_tempo(roundf((bpm+delta)*10.0f)/10.0f);}

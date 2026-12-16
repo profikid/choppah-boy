@@ -7,11 +7,18 @@ CHOPPAH BOY is a standalone native SDL2 / PortMaster instrument. Playback, seque
 - D-pad + Y / X / A / B: hold slices 1–8.
 - Hold R1: select the upper slice bank (slices 9–16).
 - Release a button to stop its held slice.
-- Start: play / stop transport.
+- R2 or Start: play / stop transport (Start acts when you let it go).
+- Right stick: tempo, on every page. Up / down one BPM, left / right a tenth; hold it to go on.
 - Left stick: browse WAV samples; Back: load the highlighted sample.
 - Hold L1 + Y / X / A / B: momentary FX pads.
 - Hold L1 + Back: start / stop stereo output recording.
-- Guide: quit.
+- Start + Back together, or Guide: quit. A quits, B stays; the session is saved.
+
+## Tempo of a sample
+
+- A number in the file name (`amen_170.wav`) is taken as its tempo when the length agrees; otherwise the length decides (1, 2 or 4 bars, 85 to 180 BPM).
+- Loading while stopped takes the sample's tempo. While playing, the tempo that is on stays.
+- Of a longer file the first four bars are used.
 
 ## Pages
 
@@ -34,7 +41,7 @@ CHOPPAH BOY is a standalone native SDL2 / PortMaster instrument. Playback, seque
 - R / controller B: cycle ratchet 1–4.
 - P / controller X: cycle probability.
 - Z / X: pitch down/up.
-- Controller D-pad: left/right selects step, up/down changes slice. A toggles, B ratchets, X changes probability and Y changes pitch.
+- Controller D-pad: left/right selects step, up/down changes slice. A toggles, B ratchets, X changes probability, Y raises the pitch and R1 + Y lowers it.
 
 ## Slice editor
 
@@ -52,7 +59,7 @@ CHOPPAH BOY is a standalone native SDL2 / PortMaster instrument. Playback, seque
 - MIDI notes 36–51 trigger slices 1–16; MIDI Start / Continue / Stop control transport and 24 PPQN MIDI Clock controls tempo.
 - MIDI input auto-detects the first `/dev/snd/midiC*D*` device. Set `CHOPPAH_MIDI_DEVICE` to select a specific raw-MIDI device.
 - F5: save session; F9: restore session.
-- Session state is saved on exit and restored at startup in `data/state.bin`.
+- Session state is saved on exit and restored at startup in `data/session.bin`. Version 0.5's `data/state.bin` is never written, so going back to 0.5 finds it as it was.
 
 ## Keyboard
 
@@ -69,6 +76,6 @@ CHOPPAH BOY is a standalone native SDL2 / PortMaster instrument. Playback, seque
 | S | Step sequencer |
 | C | Waveform slice editor |
 | F5 / F9 | Save / restore session |
-| Escape | Quit |
+| Escape | Quit (asks first) |
 
 Samples are WAV files in the `samples/` directory or in pack folders up to two directory levels deep. SDL2 decodes supported WAV formats and converts them to mono 44.1 kHz engine PCM. The native app owns its UI, controls, audio, MIDI input, recording and storage; CHOPPAH SDK is its only shared engine implementation.

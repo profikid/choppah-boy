@@ -12,6 +12,6 @@
     "runtime": null,
     "reqs": [],
     "arch": ["aarch64"],
-    "inst": "Launch CHOPPAH BOY from Ports. Place WAV files in ports/choppah/samples or pack subfolders. D-pad + face buttons trigger slices; hold R1 for slices 9–16. L3 opens FX, R3 opens sequencer, R1 + L3 opens slice editor. L1 + face buttons are FX pads; L1 + Back records. Back loads, Start plays/stops. MIDI notes 36–51 trigger slices and MIDI Clock syncs tempo."
+    "inst": "Launch CHOPPAH BOY from Ports. Place WAV files in ports/choppah/samples or pack subfolders. D-pad + face buttons trigger slices; hold R1 for slices 9–16. L3 opens FX, R3 opens sequencer, R1 + L3 opens slice editor. L1 + face buttons are FX pads; L1 + Back records. Back loads, R2 or Start plays/stops, right stick sets the tempo, Start + Back quits. MIDI notes 36–51 trigger slices and MIDI Clock syncs tempo."
   }
 }

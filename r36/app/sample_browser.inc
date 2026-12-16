@@ -26,10 +26,46 @@ static void scan_directory(const char *directory,const char *prefix,unsigned dep
 static void scan(void){
  nfiles=0;scan_directory(sample_dir,"",0u);
  qsort(files,nfiles,sizeof files[0],compare_files);selected=0;
- message(nfiles?"Choose a WAV and press A / Enter":"No WAV files found in ./samples");
+ message(nfiles?"Choose a WAV and press A / Enter":"Put WAV files in the samples folder");
+}
+/* What a sample says about its own tempo: whole bars (1..4, the engine's limit), the tempo it was played at, and how
+ * many frames those bars take. A file of 8 bars, or a longer one, gives its first four. */
+typedef struct { float bpm; uint32_t bars, frames; int guessed; } sample_tempo_t;
+/* The last number in the file name that can be a tempo ("cw_amen04_170.wav": 170), 0 when there is none. */
+static float tempo_in_name(const char *name){
+ float found=0.0f;
+ for(const char *p=name;*p;){
+  if(!isdigit((unsigned char)*p)){p++;continue;}
+  char *end;long value=strtol(p,&end,10);
+  if(value>=60&&value<=200)found=(float)value;
+  p=end;
+ }
+ return found;
+}
+static sample_tempo_t sample_tempo(const char *name,uint32_t frames){
+ static const unsigned bar_counts[]={2u,4u,1u,8u};
+ sample_tempo_t t={0.0f,0u,frames,0};
+ const double seconds=(double)frames/44100.0;const float named=tempo_in_name(name);
+ if(named>0.0f)for(unsigned i=0;i<4u&&!t.bars;i++){      /* the name, when the length agrees with it */
+  double length_bpm=240.0*bar_counts[i]/seconds;
+  if(fabs(length_bpm-named)<=named*0.03){t.bpm=(float)length_bpm;t.bars=bar_counts[i];}
+ }
+ if(!t.bars&&seconds<24.0)for(unsigned i=0;i<4u&&!t.bars;i++){   /* the length: a loop of whole bars */
+  double length_bpm=240.0*bar_counts[i]/seconds;
+  if(length_bpm>=85.0&&length_bpm<180.0){t.bpm=(float)length_bpm;t.bars=bar_counts[i];}
+ }
+ if(t.bars==8u){t.bars=4u;t.frames=frames/2u;}
+ if(!t.bars){                                            /* not a loop: its first bars, at the name's tempo or 120 */
+  t.bpm=named>0.0f?named:120.0f;t.guessed=1;
+  const double bar=44100.0*240.0/t.bpm;
+  t.bars=(uint32_t)((double)frames/bar);if(t.bars<1u)t.bars=1u;if(t.bars>4u)t.bars=4u;
+  if((double)frames>bar*t.bars)t.frames=(uint32_t)(bar*t.bars);
+ }
+ return t;
 }
 /* SDL decodes supported WAV encodings; convert once to the engine's mono 44.1 kHz PCM format. */
-static int load_wav(const char *path){
+/* keep_tempo: a restored session brings its own. While playing, the tempo that is on stays. */
+static int load_wav(const char *path,int keep_tempo){
  SDL_AudioSpec source, target;Uint8 *source_data=NULL,*converted=NULL;Uint32 source_bytes=0;SDL_AudioCVT cvt;
  if(!SDL_LoadWAV(path,&source,&source_data,&source_bytes)){message(SDL_GetError());return -1;}
  SDL_zero(target);target.freq=44100;target.format=AUDIO_S16SYS;target.channels=1;
@@ -50,18 +86,19 @@ static int load_wav(const char *path){
  if(!next){if(converted)SDL_free(converted);SDL_FreeWAV(source_data);message("Sample memory allocation failed");return -1;}
  memcpy(next,audio_data,(size_t)frames*sizeof(int16_t));
  if(converted)SDL_free(converted);SDL_FreeWAV(source_data);
+ const char*n=strrchr(path,'/');n=n?n+1:path;
+ const sample_tempo_t tempo=sample_tempo(n,frames);frames=tempo.frames;
  int16_t *old_pcm=pcm;pcm=next;memset(&bank,0,sizeof bank);
  for(uint32_t b=0;b<WAVE_BINS;b++){uint32_t lo=(uint32_t)(((uint64_t)b*frames)/WAVE_BINS),hi=(uint32_t)(((uint64_t)(b+1u)*frames)/WAVE_BINS);uint16_t peak=0;for(uint32_t i=lo;i<hi;i++){int v=pcm[i];if(v<0)v=-v;if(v>peak)peak=(uint16_t)v;}wave_peak[b]=peak;}
- bank.pcm=pcm;bank.len=frames;bank.rate=44100u;bank.bpm_x100=(uint32_t)(bpm*100.0f);
- float bars_f=((float)frames*bpm)/(44100.0f*240.0f);
- uint32_t bars=(uint32_t)(bars_f+0.5f);if(bars<1u)bars=1u;if(bars>4u)bars=4u;bank.bars=bars;
+ bank.pcm=pcm;bank.len=frames;bank.rate=44100u;bank.bpm_x100=(uint32_t)(tempo.bpm*100.0f+0.5f);bank.bars=tempo.bars;
  bank.nslices=16u;for(uint32_t i=0;i<=16u;i++)bank.slice[i]=(uint32_t)(((uint64_t)frames*i)/16u);
- const char*n=strrchr(path,'/');n=n?n+1:path;snprintf(bank.name,sizeof bank.name,"%.12s",n);
+ snprintf(bank.name,sizeof bank.name,"%.12s",n);
  const char *relative=path;size_t root_len=strlen(sample_dir);
  if(strncmp(path,sample_dir,root_len)==0&&path[root_len]=='/')relative=path+root_len+1u;
  while(*relative=='/')relative++;
  snprintf(loaded_sample,sizeof loaded_sample,"%s",relative);
- SDL_LockMutex(lock);brk_set_break_ctx(engine,&bank);brk_tempo_ctx(engine,bpm);SDL_UnlockMutex(lock);
+ if(!playing&&!keep_tempo)bpm=tempo.bpm<60.0f?60.0f:tempo.bpm>200.0f?200.0f:tempo.bpm;
+ SDL_LockMutex(lock);brk_set_break_ctx(engine,&bank);brk_tempo_ctx(engine,bpm);brk_fx_tempo_ctx(fx,bpm);SDL_UnlockMutex(lock);
  free(old_pcm);
- snprintf(status,sizeof status,"Loaded %.120s",n);return 0;
+ snprintf(status,sizeof status,"Loaded %.80s: %u bar%s at %.1f%s",n,(unsigned)tempo.bars,tempo.bars==1u?"":"s",tempo.bpm,tempo.guessed?" (guess)":"");return 0;
 }

@@ -40,6 +40,23 @@ jobs:
           SDL_VIDEODRIVER: dummy
           SDL_AUDIODRIVER: dummy
         run: CHOPPAH_DATA="$PWD/build/record-fixture" ./build/choppah.host --record-smoke
+      - name: Verify sample tempo, session files and gamepad
+        working-directory: r36
+        env:
+          SDL_VIDEODRIVER: dummy
+          SDL_AUDIODRIVER: dummy
+        run: |
+          rm -rf build/behavior && mkdir -p build/behavior/samples
+          python3 - <<'PY'
+          import math, struct, wave
+          rate, count = 44100, round(44100 * 480 / 170)
+          with wave.open("build/behavior/samples/test_170.wav", "wb") as out:
+              out.setnchannels(1)
+              out.setsampwidth(2)
+              out.setframerate(rate)
+              out.writeframes(b"".join(struct.pack("<h", int(12000 * math.sin(i * 0.05))) for i in range(count)))
+          PY
+          CHOPPAH_DATA="$PWD/build/behavior/data" CHOPPAH_SAMPLES="$PWD/build/behavior/samples" ./build/choppah.host --behavior-smoke
       - name: Run headless startup smoke
         working-directory: r36
         env:

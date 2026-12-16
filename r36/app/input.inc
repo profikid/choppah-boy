@@ -3,7 +3,7 @@
 static void browse(int direction){if(!nfiles)return;selected=(selected+nfiles+(direction>0?1:nfiles-1))%nfiles;snprintf(status,sizeof status,"Sample %u/%u: %.110s",selected+1,nfiles,files[selected].name);}
 static int pad_for_key(SDL_Keycode k){switch(k){case SDLK_q:return 0;case SDLK_w:return 1;case SDLK_e:return 2;case SDLK_r:return 3;default:return -1;}}
 static void action(SDL_Keycode k){
- if(k==SDLK_ESCAPE)running=0;
+ if(k==SDLK_ESCAPE)quit_prompt=1;
  else if(k==SDLK_F5)save_state();
  else if(k==SDLK_F9)load_state();
  else if(k==SDLK_f){show_screen(active_screen==BOY_SCREEN_FX_CHAIN?BOY_SCREEN_PERFORMANCE:BOY_SCREEN_FX_CHAIN);}
@@ -45,7 +45,7 @@ static void action(SDL_Keycode k){
  else if(pad_for_key(k)>=0)fx_pad_action((unsigned)pad_for_key(k),1);
  else if(k==SDLK_LEFT||k==SDLK_UP){browse(-1);}
  else if(k==SDLK_RIGHT||k==SDLK_DOWN){browse(1);}
- else if(k==SDLK_RETURN||k==SDLK_z){if(nfiles)load_wav(files[selected].path);}
+ else if(k==SDLK_RETURN||k==SDLK_z){if(nfiles)load_wav(files[selected].path,0);}
  else if(k>=SDLK_1&&k<=SDLK_8){slice_action((int)(k-SDLK_1),1);}
- else if(k==SDLK_MINUS||k==SDLK_EQUALS){bpm+=k==SDLK_EQUALS?1:-1;if(bpm<60)bpm=60;if(bpm>200)bpm=200;SDL_LockMutex(lock);brk_tempo_ctx(engine,bpm);brk_fx_tempo_ctx(fx,bpm);SDL_UnlockMutex(lock);}
+ else if(k==SDLK_MINUS||k==SDLK_EQUALS)nudge_tempo(k==SDLK_EQUALS?1.0f:-1.0f);
 }
