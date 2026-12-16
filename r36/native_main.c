@@ -15,6 +15,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <math.h>
 #include <strings.h>
 #include <unistd.h>
 #include <fcntl.h>
@@ -31,7 +32,7 @@ static SDL_Window *win;
 static SDL_Renderer *ren;
 static SDL_AudioDeviceID audio;
 static SDL_GameController *controller;
-static int upper_slices, axis_x, axis_y;
+static int upper_slices, axis_x, axis_y, axis_rx, axis_ry, trigger_r;
 static SDL_mutex *lock;
 static brk_engine_context_t *engine;
 static brk_fx_context_t *fx;
@@ -56,7 +57,8 @@ static unsigned nfiles, selected;
 static char loaded_sample[256];
 static char sample_dir[PATH_CAP]="samples", data_dir[PATH_CAP]="data", status[160]="Add WAV files to ./samples";
 static float bpm=120.0f;
-static int running=1, playing;
+static int running=1, playing, quit_prompt;
+static int held_slice[SDL_CONTROLLER_BUTTON_MAX];     /* slice + 1 a gamepad button holds, 0 none */
 static int midi_fd=-1;
 static uint8_t midi_status,midi_data[2],midi_needed,midi_have;
 static uint16_t midi_held;
@@ -111,6 +113,8 @@ static const uint8_t font3x5[36][5]={
 
 #include "app/sequencer.inc"
 #include "app/input.inc"
+#include "app/controller.inc"
+#include "app/self_tests.inc"
 int main(int argc,char**argv){
  int smoke=argc>1&&!strcmp(argv[1],"--smoke");
  int capture=argc>1&&!strcmp(argv[1],"--capture-screenshots");
@@ -118,12 +122,16 @@ int main(int argc,char**argv){
  int scan_only=argc>1&&!strcmp(argv[1],"--scan-samples");
  int midi_smoke=argc>1&&!strcmp(argv[1],"--midi-smoke");
  int record_smoke=argc>1&&!strcmp(argv[1],"--record-smoke");
+ int behavior_smoke=argc>1&&!strcmp(argv[1],"--behavior-smoke");
+ /* CHOPPAH_RES=WxH: the window, to try another screen's size (720x720 without it) */
+ int win_w=720,win_h=720;const char *res=getenv("CHOPPAH_RES");
+ if(res&&(sscanf(res,"%dx%d",&win_w,&win_h)!=2||win_w<200||win_h<200||win_w>4096||win_h>4096)){win_w=720;win_h=720;}
  const char *env_samples=getenv("CHOPPAH_SAMPLES"),*env_data=getenv("CHOPPAH_DATA");
  int path_len;
  if(env_samples&&env_samples[0]){path_len=snprintf(sample_dir,sizeof sample_dir,"%s",env_samples);if(path_len<0||(size_t)path_len>=sizeof sample_dir){fputs("sample path too long\n",stderr);return 1;}}
  if(env_data&&env_data[0]){path_len=snprintf(data_dir,sizeof data_dir,"%s",env_data);if(path_len<0||(size_t)path_len>=sizeof data_dir){fputs("data path too long\n",stderr);return 1;}}
  if(capture&&!capture_dir){fputs("usage: --capture-screenshots DIRECTORY\n",stderr);return 2;}
- if(argc>1&&!smoke&&!scan_only&&!midi_smoke&&!record_smoke&&!capture){path_len=snprintf(sample_dir,sizeof sample_dir,"%s",argv[1]);if(path_len<0||(size_t)path_len>=sizeof sample_dir){fputs("sample path too long\n",stderr);return 1;}}
+ if(argc>1&&!smoke&&!scan_only&&!midi_smoke&&!record_smoke&&!behavior_smoke&&!capture){path_len=snprintf(sample_dir,sizeof sample_dir,"%s",argv[1]);if(path_len<0||(size_t)path_len>=sizeof sample_dir){fputs("sample path too long\n",stderr);return 1;}}
  if(scan_only){scan();for(unsigned i=0;i<nfiles;i++)puts(files[i].name);return nfiles?0:1;}
  size_t eb=brk_engine_context_size(),ea=brk_engine_context_alignment(),fb=brk_fx_context_size(),fa=brk_fx_context_alignment();
  if(!eb||!fb||!ea||!fa||eb>SIZE_MAX-(ea-1u)||fb>SIZE_MAX-(fa-1u)){fputs("invalid engine context layout\n",stderr);return 1;}
@@ -132,16 +140,21 @@ int main(int argc,char**argv){
  if(SDL_Init(SDL_INIT_VIDEO|SDL_INIT_AUDIO|SDL_INIT_GAMECONTROLLER|SDL_INIT_EVENTS)){fprintf(stderr,"SDL: %s\n",SDL_GetError());return 1;}
  lock=SDL_CreateMutex();fx_init();seq_init();
  if(midi_smoke){int ok=midi_self_test();puts(ok?"MIDI parser smoke passed":"MIDI parser smoke failed");SDL_DestroyMutex(lock);SDL_Quit();free(dub_mem);free(fx_pool_mem);free(engine_mem);free(fx_mem);return ok?0:1;}
- if(SDL_NumJoysticks()>0&&SDL_IsGameController(0))controller=SDL_GameControllerOpen(0);win=SDL_CreateWindow("CHOPPAH BOY",SDL_WINDOWPOS_CENTERED,SDL_WINDOWPOS_CENTERED,720,720,SDL_WINDOW_SHOWN|SDL_WINDOW_RESIZABLE);
+ if(SDL_NumJoysticks()>0&&SDL_IsGameController(0))controller=SDL_GameControllerOpen(0);win=SDL_CreateWindow("CHOPPAH BOY",SDL_WINDOWPOS_CENTERED,SDL_WINDOWPOS_CENTERED,win_w,win_h,SDL_WINDOW_SHOWN|SDL_WINDOW_RESIZABLE);
  if(!win){fprintf(stderr,"window: %s\n",SDL_GetError());return 1;}ren=SDL_CreateRenderer(win,-1,SDL_RENDERER_ACCELERATED|SDL_RENDERER_PRESENTVSYNC);if(!ren)ren=SDL_CreateRenderer(win,-1,SDL_RENDERER_SOFTWARE);
  if(!ren){fprintf(stderr,"renderer: %s\n",SDL_GetError());return 1;}
  SDL_AudioSpec want,have;SDL_zero(want);want.freq=44100;want.format=AUDIO_S16SYS;want.channels=2;want.samples=512;want.callback=audio_cb;
  audio=SDL_OpenAudioDevice(NULL,0,&want,&have,0);if(!audio){fprintf(stderr,"audio: %s\n",SDL_GetError());return 1;}
  if(record_smoke){int ok=record_self_test();puts(ok?"WAV recorder smoke passed":"WAV recorder smoke failed");SDL_CloseAudioDevice(audio);if(controller)SDL_GameControllerClose(controller);SDL_DestroyRenderer(ren);SDL_DestroyWindow(win);SDL_DestroyMutex(lock);SDL_Quit();free(dub_mem);free(fx_pool_mem);free(engine_mem);free(fx_mem);return ok?0:1;}
+ if(behavior_smoke){
+  int failed=behavior_self_test();puts(failed?"behavior smoke failed":"behavior smoke passed");
+  SDL_CloseAudioDevice(audio);if(controller)SDL_GameControllerClose(controller);SDL_DestroyRenderer(ren);SDL_DestroyWindow(win);SDL_DestroyMutex(lock);SDL_Quit();
+  free(pcm);free(dub_mem);free(fx_pool_mem);free(engine_mem);free(fx_mem);return failed?1:0;
+ }
  scan();
  if(capture){
   if(mkdir(capture_dir,0755)<0&&errno!=EEXIST){perror("screenshot directory");return 1;}
-  if(!nfiles||load_wav(files[0].path)<0){fputs("screenshot capture needs at least one readable WAV sample\n",stderr);return 1;}
+  if(!nfiles||load_wav(files[0].path,0)<0){fputs("screenshot capture needs at least one readable WAV sample\n",stderr);return 1;}
   bpm=128.0f;
   for(unsigned i=0;i<BRK_STEPS_PER_BAR;i++){
    brk_step_t step;memset(&step,0,sizeof step);step.slice=(int8_t)(i%16u);
@@ -174,37 +187,14 @@ int main(int argc,char**argv){
   SDL_Event e;
   while(SDL_PollEvent(&e)){
    if(e.type==SDL_QUIT)running=0;
-   else if(e.type==SDL_KEYDOWN&&!e.key.repeat)action(e.key.keysym.sym);
+   else if(e.type==SDL_KEYDOWN&&!e.key.repeat){if(!quit_prompt)action(e.key.keysym.sym);else if(e.key.keysym.sym==SDLK_RETURN)running=0;else quit_prompt=0;}
    else if(e.type==SDL_KEYUP){
     if(!seq_page&&e.key.keysym.sym>=SDLK_1&&e.key.keysym.sym<=SDLK_8)slice_action((int)(e.key.keysym.sym-SDLK_1),0);
     else if(pad_for_key(e.key.keysym.sym)>=0)fx_pad_action((unsigned)pad_for_key(e.key.keysym.sym),0);
    }
-   else if(e.type==SDL_CONTROLLERBUTTONDOWN||e.type==SDL_CONTROLLERBUTTONUP){
-    int down=e.type==SDL_CONTROLLERBUTTONDOWN;uint8_t button=e.cbutton.button;
-    switch(button){
-     case SDL_CONTROLLER_BUTTON_LEFTSHOULDER:lower_pads=down;break;
-     case SDL_CONTROLLER_BUTTON_LEFTSTICK:if(down){if(slice_page){show_screen(BOY_SCREEN_PERFORMANCE);}else if(upper_slices){show_screen(BOY_SCREEN_SLICE_EDITOR);}else{show_screen(active_screen==BOY_SCREEN_FX_CHAIN?BOY_SCREEN_PERFORMANCE:BOY_SCREEN_FX_CHAIN);}}break;
-     case SDL_CONTROLLER_BUTTON_RIGHTSTICK:if(down){show_screen(active_screen==BOY_SCREEN_SEQUENCER?BOY_SCREEN_PERFORMANCE:BOY_SCREEN_SEQUENCER);}break;
-     case SDL_CONTROLLER_BUTTON_RIGHTSHOULDER:upper_slices=down;break;
-     case SDL_CONTROLLER_BUTTON_START:if(down)action(SDLK_SPACE);break;
-     case SDL_CONTROLLER_BUTTON_GUIDE:if(down)action(SDLK_ESCAPE);break;
-     case SDL_CONTROLLER_BUTTON_BACK:if(down){if(lower_pads)record_toggle();else action(SDLK_RETURN);}break;
-     case SDL_CONTROLLER_BUTTON_DPAD_LEFT:if(fx_page){if(down)fx_select(-1);}else if(seq_page){if(down)seq_select(-1);}else if(slice_page){if(down)slice_boundary_select(-1);}else slice_action((upper_slices?8:0)+0,down);break;
-     case SDL_CONTROLLER_BUTTON_DPAD_UP:if(fx_page){if(down)fx_mix(0.05f);}else if(seq_page){if(down)seq_slice(1);}else if(slice_page){if(down)slice_boundary_move(1,upper_slices);}else slice_action((upper_slices?8:0)+1,down);break;
-     case SDL_CONTROLLER_BUTTON_DPAD_RIGHT:if(fx_page){if(down)fx_select(1);}else if(seq_page){if(down)seq_select(1);}else if(slice_page){if(down)slice_boundary_select(1);}else slice_action((upper_slices?8:0)+2,down);break;
-     case SDL_CONTROLLER_BUTTON_DPAD_DOWN:if(fx_page){if(down)fx_mix(-0.05f);}else if(seq_page){if(down)seq_slice(-1);}else if(slice_page){if(down)slice_boundary_move(-1,upper_slices);}else slice_action((upper_slices?8:0)+3,down);break;
-     case SDL_CONTROLLER_BUTTON_Y:if(pad_held[3]||lower_pads)fx_pad_action(3u,down);else if(fx_page){if(down)fx_wet(0.05f);}else if(seq_page){if(down)seq_pitch(1);}else slice_action((upper_slices?8:0)+4,down);break;
-     case SDL_CONTROLLER_BUTTON_X:if(pad_held[2]||lower_pads)fx_pad_action(2u,down);else if(fx_page){if(down)fx_wet(-0.05f);}else if(seq_page){if(down)seq_probability();}else slice_action((upper_slices?8:0)+5,down);break;
-     case SDL_CONTROLLER_BUTTON_A:if(pad_held[0]||lower_pads)fx_pad_action(0u,down);else if(fx_page){if(down)fx_toggle();}else if(seq_page){if(down)seq_toggle();}else slice_action((upper_slices?8:0)+6,down);break;
-     case SDL_CONTROLLER_BUTTON_B:if(pad_held[1]||lower_pads)fx_pad_action(1u,down);else if(fx_page){if(down)fx_cycle_type();}else if(seq_page){if(down)seq_ratchet();}else slice_action((upper_slices?8:0)+7,down);break;
-    }
-   }
-   else if(e.type==SDL_CONTROLLERAXISMOTION){
-    if(e.caxis.axis==SDL_CONTROLLER_AXIS_LEFTX){int v=e.caxis.value;if(fx_page){if(v>16000&&axis_x<=16000)fx_select(1);else if(v< -16000&&axis_x>=-16000)fx_select(-1);}else if(seq_page){if(v>16000&&axis_x<=16000)seq_select(1);else if(v< -16000&&axis_x>=-16000)seq_select(-1);}else{if(v>16000&&axis_x<=16000)browse(1);else if(v< -16000&&axis_x>=-16000)browse(-1);}axis_x=v;}
-    else if(e.caxis.axis==SDL_CONTROLLER_AXIS_LEFTY){int v=e.caxis.value;if(fx_page){if(v>16000&&axis_y<=16000)fx_mix(-0.05f);else if(v< -16000&&axis_y>=-16000)fx_mix(0.05f);}else if(seq_page){if(v>16000&&axis_y<=16000)seq_slice(-1);else if(v< -16000&&axis_y>=-16000)seq_slice(1);}else{if(v>16000&&axis_y<=16000)browse(1);else if(v< -16000&&axis_y>=-16000)browse(-1);}axis_y=v;}
-   }
+   else controller_event(&e);
   }
-  midi_poll();record_drain();draw();SDL_Delay(8);if(smoke)running=0;
+  tempo_stick(SDL_GetTicks());midi_poll();record_drain();draw();SDL_Delay(8);if(smoke)running=0;
  }
  record_stop();save_state();midi_shutdown();SDL_Delay(30);SDL_PauseAudioDevice(audio,1);SDL_CloseAudioDevice(audio);if(controller)SDL_GameControllerClose(controller);SDL_DestroyRenderer(ren);SDL_DestroyWindow(win);SDL_DestroyMutex(lock);SDL_Quit();free(pcm);free(dub_mem);free(fx_pool_mem);free(engine_mem);free(fx_mem);return 0;
 }

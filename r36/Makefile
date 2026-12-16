@@ -38,7 +38,7 @@ SDK_SRC := \
   $(SDK)/src/engine/brk_math.c \
   $(SDK)/src/engine/brk_split.c
 SDK_FLAGS := -DCHOPPAH_NO_LEGACY_DEFAULT_CONTEXT=1 -I$(SDK)/include
-BOY_IMPL := app/sample_browser.inc app/audio_callback.inc app/ui_render.inc app/fx_setup.inc app/session_recording.inc app/fx_controls.inc app/midi.inc app/sequencer.inc app/input.inc
+BOY_IMPL := app/sample_browser.inc app/audio_callback.inc app/ui_render.inc app/fx_setup.inc app/session_recording.inc app/fx_controls.inc app/midi.inc app/sequencer.inc app/input.inc app/controller.inc app/self_tests.inc
 SDL_CFLAGS := $(shell pkg-config --cflags sdl2 2>/dev/null)
 SDL_LIBS := $(shell pkg-config --libs sdl2 2>/dev/null)
 .PHONY: host aarch64 port sd clean sdk-native-smoke sdk-manifest-check sdk-audit audio-regression
