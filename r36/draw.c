@@ -1,12 +1,16 @@
 /* SPDX-License-Identifier: MPL-2.0 */
 /* CHOPPAH R36: drawing: colours, rectangles, shapes, the fonts (part of main.c's unity build).
- * The pack's theme is CHOPPAH's: the FM-1's palette (gfx.c pal[], th_bg) colours everything. */
+ * The colours are CHOPPAH's amber theme: five steps from the rules to the values, the ground, the blocks, a warning. */
 #include "r36_font.h"
 
 /* ------------------------------------------------------------------------------------------------- drawing --- */
 typedef struct {
     Uint8 r, g, b;
 } col_t;
+#define RGB565(r, g, b) ((uint16_t)((((r) >> 3) << 11) | (((g) >> 2) << 5) | ((b) >> 3)))
+static uint16_t pal[5] = {RGB565(34, 34, 40), RGB565(74, 74, 82), RGB565(150, 150, 158), RGB565(232, 136, 30),
+                          RGB565(255, 184, 70)};
+static uint16_t th_bg, th_block = RGB565(24, 24, 30), th_warn = RGB565(255, 104, 72);
 static col_t c565(uint16_t c) { return (col_t){(Uint8)((c >> 11 & 31) * 255 / 31), (Uint8)((c >> 5 & 63) * 255 / 63), (Uint8)((c & 31) * 255 / 31)}; }
 #define COL_BG c565(th_bg)
 #define COL_LINE c565(pal[0])
@@ -42,11 +46,6 @@ static void frame(int x, int y, int w, int h, int t, col_t c)
     fill(x, y + h - t, w, t, c);
     fill(x, y, t, h, c);
     fill(x + w - t, y, t, h, c);
-}
-static void vline(int x, int y0, int y1, col_t c)
-{
-    SDL_SetRenderDrawColor(g_ren, c.r, c.g, c.b, 255);
-    SDL_RenderDrawLine(g_ren, x, y0, x, y1);
 }
 
 /* the fonts: Barlow Semi Condensed atlases (r36/tools/gen_font.py), one texture each, tinted when drawn */

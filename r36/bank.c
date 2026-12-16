@@ -3,9 +3,9 @@
  *
  * The same steps as tools/prep_breaks.py, the way the built-in breaks were made: the bars, levelled (-16 dBFS RMS of
  * the loud parts, the peaks under a look-ahead limiter), resampled with a windowed sinc to the pack's rate, sixteen
- * slices (placed in the editor), IMA ADPCM, and the bank: header, slot table, data, CRC-32 (app/dsp/brk_bank.h).
- * The pack goes where an FM-1 keeps it: bank 1 (0x97000, 63 sectors), then bank 2 (PLAT_XDATA1, 23 sectors); the
- * firmware reads it at its next start (pk_scan). */
+ * slices (placed in the editor), IMA ADPCM, and the bank: header, slot table, data, CRC-32 (instrument/bank_format.h).
+ * The pack goes where 0.5 and an FM-1 keep it: bank 1 (63 sectors), then bank 2 (23 sectors); CHOPPAH reads it
+ * at its next start. */
 
 #define PB_MAX 16                        /* breaks in a pack (BANK_SLOTS) */
 typedef struct {
@@ -191,7 +191,7 @@ static float *resample(const float *x, uint32_t n, uint32_t src, uint32_t dst, u
 }
 
 /* the rate a break of that many seconds gets in the pack: the pack's quality, lower when two bars would not fit
- * the firmware's buffer (CH_PCM_MAX), as the site's breakRate */
+ * a break's buffer (CH_PCM_MAX), as the site's breakRate */
 static uint32_t break_rate(double seconds, uint32_t quality)
 {
     uint32_t r = quality;
@@ -263,8 +263,8 @@ static uint8_t *bank_make(int from, int to, uint32_t *size)
     *size = n;
     return b;
 }
-/* bank 2 lives in PLAT_XDATA1, where the update loader reads bytes 0xF00..0xF07 of each sector: "AT" never at 0xF06
- * (the firmware refuses it, the site nudges it out): a sample's lowest bit moved there, before the CRC */
+/* bank 2 goes where an FM-1's update loader reads bytes 0xF00..0xF07 of each sector: "AT" never at 0xF06
+ * (so a save stays one an FM-1 can take): a sample's lowest bit moved there, before the CRC */
 static void bank_no_at(uint8_t *b, uint32_t n)
 {
     uint32_t s;
@@ -281,9 +281,9 @@ static int flash_write(uint32_t base, uint32_t sectors, const uint8_t *b, uint32
 {
     uint32_t s;
     for (s = 0; s < sectors; s++)
-        if (plat_data_erase(base + s * 0x1000u))
+        if (data_erase(base + s * 0x1000u))
             return -1;
-    return n ? plat_data_write(base, b, n) : 0;
+    return n ? data_write(base, b, n) : 0;
 }
 /* the pack into the flash: 0 done (CHOPPAH reads it at its next start), -1 doesn't fit */
 static int pack_write(void)
@@ -303,7 +303,7 @@ static int pack_write(void)
         bank_no_at(b2, n2);
     }
     /* (an empty bank 1 with an empty pack: erased, CHOPPAH's own breaks only) */
-    if (flash_write(0x97000u, 63u, b1, n1) || flash_write(PLAT_XDATA1_LO, 23u, b2, n2)) {
+    if (flash_write(DATA_PACK1, 63u, b1, n1) || flash_write(DATA_PACK2, 23u, b2, n2)) {
         free(b1), free(b2);
         return -1;
     }
@@ -324,7 +324,7 @@ static void pack_read(void)
     uint32_t k, i;
     pack_free();
     for (k = 0; k < PK_BANKS; k++) {
-        const uint8_t *p = plat_data(PK_BASE[k]);
+        const uint8_t *p = data_at(PK_BASE[k]);
         const bank_header_t *h = (const bank_header_t *)p;
         if (!p || h->magic != BANK_MAGIC || h->nslots > BANK_SLOTS || h->data_size > PK_CAP(k) - 16u ||
             crc32_of(p + 16, h->data_size) != h->crc32)

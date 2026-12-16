@@ -8,7 +8,7 @@
  *           grid, or by hand to the millisecond), each slice reversed, muted or louder / quieter, the edges faded;
  *           hear the break looped (X) or a slice (A) as you go. Every change can be undone (L2) and redone (R2).
  *   PACK    the pack as CHOPPAH will have it: up to sixteen breaks before its own, in two banks (344 KB, as on an
- *           FM-1); reorder, re-edit, delete, and send it to CHOPPAH (START), which starts again with it.
+ *           pack); reorder, re-edit, delete, and send it to CHOPPAH (START), which starts again with it.
  * Nothing in the sample file is changed: every edit is kept apart and made when the break goes into the pack. */
 #define DR_WAV_IMPLEMENTATION
 #include "third_party/dr_wav.h"
@@ -77,7 +77,7 @@ static void editor_mix(int32_t *blk, uint32_t n)
     if (!vo.on || !vo.buf)
         return;
     step = (double)vo.rate / 44100.0;
-    g = (float)APP_GAIN(master) / 4096.f * 8388607.f * 0.9f;
+    g = (float)(master * master >> 12) / 4096.f * 8388607.f * 0.9f;
     for (k = 0; k < n; k++) {
         uint32_t i;
         float f, v;
@@ -555,11 +555,11 @@ static void se_load_file(const char *path, const char *name)
     draw_sig_last = 0;
     if (draw_frame())
         SDL_RenderPresent(g_ren);
-    if (g_fm)
-        SDL_UnlockMutex(g_fm);               /* (the decode touches nothing of CHOPPAH's: it plays on meanwhile) */
+    if (g_lock)
+        SDL_UnlockMutex(g_lock);               /* (the decode touches nothing of CHOPPAH's: it plays on meanwhile) */
     f = decode(path, &n, &rate);
-    if (g_fm)
-        SDL_LockMutex(g_fm);
+    if (g_lock)
+        SDL_LockMutex(g_lock);
     if (!f || n < 1000) {
         free(f);
         toast("COULD NOT READ %s", name);

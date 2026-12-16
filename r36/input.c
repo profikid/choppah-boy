@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: MPL-2.0 */
-/* CHOPPAH R36: the gamepad in layers, played as the FM-1's keys, buttons and knobs (part of main.c's unity build).
+/* CHOPPAH R36: the gamepad in layers, played as CHOPPAH's keys, buttons and knobs (part of main.c's unity build).
  *
  * Three gestures, no clashes:
  *   - slices and pads sound on the press, at once (no button that plays ever waits to see if it is a hold);
@@ -18,7 +18,7 @@
 enum { P_A, P_B, P_X, P_Y, P_L1, P_R1, P_L2, P_R2, P_L3, P_R3, P_SELECT, P_START, P_UP, P_DOWN, P_LEFT, P_RIGHT, NP };
 static const char *const P_NAME[NP] = {"A", "B", "X", "Y", "L1", "R1", "L2", "R2", "L3", "R3", "SELECT", "START",
                                        "UP", "DOWN", "LEFT", "RIGHT"};
-/* what a button does: a key (FM-1 key 0..26), a button (B_*) held as long as it is, a button pulsed (a quick press),
+/* what a button does: a key (0..26), a button (B_*) held as long as it is, a button pulsed (a quick press),
  * an encoder step (EN_*, d -1 / +1), a modifier of this shell's (1 the pads, 2 slices 9-16), the R36 menu.
  * sel: SEL is held with it (CHOPPAH's SEL combinations: UNDO is SEL + SAVE, the pattern SEL + PRESETS) */
 enum { AK_NONE, AK_KEY, AK_BTN, AK_ENC, AK_MOD, AK_MENU, AK_PULSE };
@@ -282,7 +282,6 @@ static void map_save(void)
 }
 
 /* ------------------------------------------------------------------------------------------- the pad itself --- */
-/* ------------------------------------------------------------------------------------------- the pad itself --- */
 static int pad_native;                   /* ROCKNIX: the firmware's raw button map (the launcher's CHOPPAH_BTN_*) */
 static SDL_Joystick *pad_joy;
 static SDL_GameController *pad_gc;
@@ -353,7 +352,7 @@ static float stick[4];                   /* the sticks, -1..1 after the dead zon
 static uint32_t lay_t[2];                /* START / SELECT went down (ticks), 0 up */
 static uint8_t lay_used[2];              /* something else used while it was held: no tap on its release */
 static int ui_mode;                      /* 0 CHOPPAH, 1 the R36 menu, 2 the sample editor */
-static uint8_t key_ref[32], btn_ref[NB]; /* how many actions hold each FM-1 key and button */
+static uint8_t key_ref[32], btn_ref[NB]; /* how many actions hold each key and button */
 static uint32_t g_vol_t;                 /* the volume moved: the screen shows it */
 static uint8_t p_dirty;                  /* what the cheat sheet shows changed */
 static void menu_open(void);
@@ -362,8 +361,7 @@ static void editor_press(int p);
 static void editor_release(int p);
 #define LAY_TAP_MS 250u                  /* a START / SELECT tap: up within this, nothing else touched */
 
-/* the timed queue: SEL goes down a moment before what it modifies and comes up a moment after (CHOPPAH reads its
- * buttons each millisecond, a combination needs SEL already down); a pulse is a press let go 70 ms later */
+/* the timed queue: SEL goes down a moment before what it modifies and comes up a moment after (a combination needs SEL already down); a pulse is a press let go 70 ms later */
 typedef struct {
     uint32_t t;
     act_t a;
@@ -381,7 +379,7 @@ static void enc_step(int role, int d)
     if (role >= 0 && role < NE)
         enc_acc[role] += d;
 }
-static void raw(act_t a, int down)       /* the FM-1 key or button itself */
+static void raw(act_t a, int down)       /* the key or button itself */
 {
     if (a.k == AK_KEY && a.a < 32) {
         if (down)
@@ -521,8 +519,7 @@ static void release_all(void)
 }
 
 /* the sticks: the larger axis of each counts (no diagonal crosstalk). A knob: one step at once as the stick leaves
- * the middle (fine moves: flick it), then a stream that grows with how far it is pushed (the firmware accelerates
- * fast turns itself) */
+ * the middle (fine moves: flick it), then a stream that grows with how far it is pushed  */
 static float stick_acc[4];
 static uint32_t stick_t[4];
 static float axis_read(int a)
@@ -781,7 +778,7 @@ static int tap_b = -1;
 static uint32_t tap_t;
 static void test_script(const char *s)
 {
-    if (tap_b >= 0 && SDL_GetTicks() - tap_t >= 80u)  /* (a tap is held 80 ms: the FM-1 reads its buttons each ms) */
+    if (tap_b >= 0 && SDL_GetTicks() - tap_t >= 80u)  /* (a tap is held 80 ms: the instrument reads its buttons each pass) */
         release(tap_b), tap_b = -1;
     static int at;
     static uint32_t t0;

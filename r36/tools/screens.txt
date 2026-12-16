@@ -1,0 +1,21 @@
+# The screens the README shows and CI photographs (tools/shots.py): a name for the file, a title, and the buttons that get
+# there from HOME, playing. The words: tap=X  down=X  up=X  wait=ms  page=X (hold SELECT, press X)  nav=X (hold START,
+# press X)  menu  editor=...  stick=axis:value. A picture is taken at the end; every entry starts the program afresh.
+01-home           | HOME: the break, its slices, the pads |
+02-home-slice     | A slice held: its own loop            | down=UP wait=400
+03-split          | HOME: SPLIT                           | page=Y
+04-generator      | HOME: GENERATOR                       | page=Y page=Y
+05-loop           | HOME: LOOP                            | page=Y page=Y page=Y
+06-fx             | FX: the chain                         | page=X nav=B wait=200
+07-arp            | ARP: effects on the black keys        | page=A down=L1 down=Y wait=200
+08-seq            | SEQ: a recorded pattern               | tap=R2 tap=START tap=R2 wait=500 tap=LEFT wait=300 tap=A wait=400 tap=UP wait=200 tap=Y wait=300 tap=X wait=200 tap=START page=B wait=300
+09-edit           | EDIT: the session                     | tap=R2 tap=START tap=R2 wait=500 tap=LEFT wait=300 tap=A wait=400 tap=UP wait=200 tap=START page=UP wait=300
+10-edit-event     | EDIT: one event                       | tap=R2 tap=START tap=R2 wait=500 tap=LEFT wait=300 tap=A wait=400 tap=UP wait=200 tap=START page=UP page=UP page=UP page=UP nav=DOWN nav=DOWN nav=DOWN nav=DOWN nav=DOWN nav=DOWN nav=DOWN nav=DOWN nav=DOWN wait=300
+11-mixer          | MIXER                                 | page=RIGHT
+12-global         | GLOBAL                                | page=DOWN
+13-pages          | SELECT held: the pages                | down=SELECT wait=300
+14-menu           | The R36 menu                          | menu wait=200
+15-button-mapping | BUTTON MAPPING                        | menu tap=DOWN tap=DOWN tap=DOWN tap=DOWN tap=DOWN tap=A wait=200
+16-midi-mapping   | MIDI MAPPING                          | menu tap=DOWN tap=DOWN tap=DOWN tap=DOWN tap=DOWN tap=DOWN tap=A wait=200
+17-editor-files   | SAMPLE EDITOR: the files              | menu tap=DOWN tap=DOWN tap=DOWN tap=A wait=400
+18-editor         | SAMPLE EDITOR: the cuts               | menu tap=DOWN tap=DOWN tap=DOWN tap=A wait=300 tap=A wait=3500

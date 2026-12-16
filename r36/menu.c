@@ -16,7 +16,7 @@ static save_info_t mn_slot[USER_SLOTS];
 static save_info_t *mn_auto_info;
 static const int AS_STEPS[] = {0, 2, 5, 10, 15};
 
-enum { MI_RESUME, MI_SAVE, MI_LOAD, MI_EDITOR, MI_PADMAP, MI_MIDIMAP, MI_AUTOSAVE, MI_LAYOUT, MI_VOLUME, MI_QUIT, MI_N };
+enum { MI_RESUME, MI_SAVE, MI_LOAD, MI_EDITOR, MI_WAV, MI_PADMAP, MI_MIDIMAP, MI_AUTOSAVE, MI_LAYOUT, MI_VOLUME, MI_QUIT, MI_N };
 
 static void mn_scan(void)
 {
@@ -155,6 +155,10 @@ static void menu_press(int p)
             case MI_EDITOR:
                 editor_open();
                 break;
+            case MI_WAV:
+                wav_out_toggle();
+                menu_close();
+                break;
             case MI_PADMAP:
                 mp_open(0);
                 break;
@@ -209,7 +213,7 @@ static void menu_row(int x, int y, int w, int h, int sel, const char *a, const c
 }
 static void menu_draw(void)                /* a page of its own, under the transport (CHOPPAH plays on) */
 {
-    int W = g_w, x = UX(12), w = W - UX(24), y = UY(60), rows, rh = UY(52), h, i, n = mn_count(), ts = FS(22);
+    int W = g_w, x = UX(12), w = W - UX(24), y = UY(60), rows, rh = UY(50), h, i, n = mn_count(), ts = FS(22);
     char t[96], v[64];
     if (mn_page == MN_MAP) {
         mp_draw();
@@ -238,7 +242,7 @@ static void menu_draw(void)                /* a page of its own, under the trans
     snprintf(t, sizeof t, "%s", mn_page == MN_MAIN ? "CHOPPAH R36" : mn_page == MN_SAVE ? "SAVE TO SLOT" : "LOAD");
     text(1, ts, x + rh / 3, y + (rh - font_of(1, ts)->h) / 2, t, COL_HI, 0);
     text(0, FS(16), x + w - rh / 3, y + (rh - font_of(0, FS(16))->h) / 2,
-         mn_page == MN_MAIN ? "CHOPPAH " CH_VERSION " / R36 " R36_VERSION : "", COL_GRAY, 2);
+         mn_page == MN_MAIN ? "CHOPPAH BOY " R36_VERSION : "", COL_GRAY, 2);
     fill(x, y + rh - 1, w, 1, COL_LINE);
     if (mn_sel < mn_top)
         mn_top = mn_sel;
@@ -249,7 +253,7 @@ static void menu_draw(void)                /* a page of its own, under the trans
         v[0] = 0;
         if (mn_page == MN_MAIN) {
             static const char *const NM[MI_N] = {"RESUME", "SAVE TO SLOT", "LOAD", "SAMPLE EDITOR",
-                                                 "BUTTON MAPPING", "MIDI MAPPING", "AUTOSAVE",
+                                                 "RECORD TO WAV",                                                 "BUTTON MAPPING", "MIDI MAPPING", "AUTOSAVE",
                                                  "CHEAT SHEET", "VOLUME", "QUIT"};
             const char *sub = "";
             if (k == MI_AUTOSAVE)
@@ -262,7 +266,11 @@ static void menu_draw(void)                /* a page of its own, under the trans
                 snprintf(v, sizeof v, "%d AUTOSAVES", mn_nautos);
             else if (k == MI_EDITOR)
                 sub = "CUT YOUR OWN SAMPLES INTO BREAKS";
-            else if (k == MI_PADMAP)
+            else if (k == MI_WAV) {
+                sub = wo_f ? "PICK IT AGAIN TO STOP" : "WHAT YOU HEAR, INTO THE RECORDINGS FOLDER";
+                if (wo_f)
+                    snprintf(v, sizeof v, "ON  %u:%02u", wo_frames / 44100u / 60u, wo_frames / 44100u % 60u);
+            } else if (k == MI_PADMAP)
                 sub = "EVERY BUTTON IN EVERY LAYER, THE TAPS OF START AND SELECT";
             else if (k == MI_MIDIMAP) {
                 sub = "LEARN A CONTROLLER'S NOTES AND KNOBS";

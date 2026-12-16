@@ -15,120 +15,35 @@ jobs:
         with:
           submodules: recursive
       - name: Install native dependencies
-        run: sudo apt-get update && sudo apt-get install -y build-essential libsdl2-dev xvfb python3-pil
+        run: sudo apt-get update && sudo apt-get install -y build-essential libsdl2-dev python3-pil
       - name: Build native BOY
         working-directory: r36
         run: make clean host sdk-native-smoke audio-regression
-      - name: Verify nested WAV pack discovery
+      - name: Check that it plays, records, saves and opens every page
         working-directory: r36
+        run: make test
+      - name: The same with the address and undefined-behaviour sanitizers
+        working-directory: r36
+        env:
+          ASAN_OPTIONS: detect_leaks=0
         run: |
-          mkdir -p build/sample-fixture/Breaks/Collection
-          touch build/sample-fixture/root.wav build/sample-fixture/Breaks/test-break.wav build/sample-fixture/Breaks/Collection/deep-break.wav
-          CHOPPAH_SAMPLES="$PWD/build/sample-fixture" ./build/choppah.host --scan-samples > build/sample-list.txt
-          grep -Fx "root.wav" build/sample-list.txt
-          grep -Fx "Breaks/test-break.wav" build/sample-list.txt
-          grep -Fx "Breaks/Collection/deep-break.wav" build/sample-list.txt
-      - name: Verify MIDI parser and transport
-        working-directory: r36
-        env:
-          SDL_VIDEODRIVER: dummy
-          SDL_AUDIODRIVER: dummy
-        run: ./build/choppah.host --midi-smoke
-      - name: Verify native WAV output recorder
-        working-directory: r36
-        env:
-          SDL_VIDEODRIVER: dummy
-          SDL_AUDIODRIVER: dummy
-        run: CHOPPAH_DATA="$PWD/build/record-fixture" ./build/choppah.host --record-smoke
-      - name: Verify sample tempo, session files and gamepad
-        working-directory: r36
-        env:
-          SDL_VIDEODRIVER: dummy
-          SDL_AUDIODRIVER: dummy
-        run: |
-          rm -rf build/behavior && mkdir -p build/behavior/samples
-          python3 - <<'PY'
-          import math, struct, wave
-          rate, count = 44100, round(44100 * 480 / 170)
-          with wave.open("build/behavior/samples/test_170.wav", "wb") as out:
-              out.setnchannels(1)
-              out.setsampwidth(2)
-              out.setframerate(rate)
-              out.writeframes(b"".join(struct.pack("<h", int(12000 * math.sin(i * 0.05))) for i in range(count)))
-          PY
-          CHOPPAH_DATA="$PWD/build/behavior/data" CHOPPAH_SAMPLES="$PWD/build/behavior/samples" ./build/choppah.host --behavior-smoke
+          mv build/choppah.host build/choppah.plain
+          make test EXTRA="-g -fsanitize=address,undefined -fno-sanitize-recover=undefined"
+          mv build/choppah.plain build/choppah.host
       - name: Run headless startup smoke
         working-directory: r36
         env:
           SDL_VIDEODRIVER: dummy
           SDL_AUDIODRIVER: dummy
-        run: ./build/choppah.host --smoke
-      - name: Prepare deterministic screenshot sample
-        run: |
-          mkdir -p r36/build/screenshot-samples docs/imgs
-          python3 - <<'PY'
-          import math, struct, wave
-          from pathlib import Path
-          path = Path("r36/build/screenshot-samples/demo-break.wav")
-          rate = 44100
-          frames = []
-          for i in range(rate * 2):
-              t = i / rate
-              phase = (i % (rate // 2)) / (rate // 2)
-              envelope = max(0.0, 1.0 - phase) ** 1.7
-              kick = math.sin(2 * math.pi * (58 - 24 * phase) * t) * (0.8 if phase < 0.16 else 0.0)
-              snare = (math.sin(2 * math.pi * 185 * t) + 0.45 * math.sin(2 * math.pi * 3200 * t)) * (0.28 if 0.48 < phase < 0.62 else 0.0)
-              hats = math.sin(2 * math.pi * 7300 * t) * (0.08 if i % (rate // 8) < rate // 80 else 0.0)
-              sample = max(-1.0, min(1.0, envelope * (kick + snare + hats)))
-              frames.append(struct.pack("<h", int(sample * 26000)))
-          with wave.open(str(path), "wb") as out:
-              out.setnchannels(1)
-              out.setsampwidth(2)
-              out.setframerate(rate)
-              out.writeframes(b"".join(frames))
-          PY
-      - name: Capture native SDL2 application screens
+          CHOPPAH_MIDI_DEV: none
+        run: CHOPPAH_DATA="$PWD/build/smoke-data" CHOPPAH_SECONDS=3 ./build/choppah.host
+      - name: Photograph every screen and regenerate the README gallery
         working-directory: r36
-        env:
-          SDL_VIDEODRIVER: x11
-          SDL_AUDIODRIVER: dummy
-          CHOPPAH_SAMPLES: ${{ github.workspace }}/r36/build/screenshot-samples
-          CHOPPAH_DATA: ${{ github.workspace }}/r36/build/screenshot-data
-        run: xvfb-run -a ./build/choppah.host --capture-screenshots "$GITHUB_WORKSPACE/docs/imgs"
-      - name: Convert captures and generate README gallery
         run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          from PIL import Image
-          import re
-          image_dir = Path("docs/imgs")
-          manifest = image_dir / "screens.tsv"
-          entries = []
-          for line in manifest.read_text().splitlines():
-              slug, title = line.split("\t", 1)
-              bmp = image_dir / f"{slug}.bmp"
-              if not bmp.is_file():
-                  raise SystemExit(f"registered screen was not captured: {slug}")
-              Image.open(bmp).convert("RGB").save(bmp.with_suffix(".png"), optimize=True)
-              bmp.unlink()
-              entries.append((title, f"{slug}.png"))
-          if not entries:
-              raise SystemExit("screen registry is empty")
-          gallery = []
-          for i in range(0, len(entries), 2):
-              group = entries[i:i+2]
-              gallery.append("| " + " | ".join(title for title, _ in group) + " |")
-              gallery.append("| " + " | ".join("---" for _ in group) + " |")
-              gallery.append("| " + " | ".join(f"![CHOPPAH BOY {title} screen](docs/imgs/{slug})" for title, slug in group) + " |")
-          readme = Path("README.md")
-          text = readme.read_text()
-          text, count = re.subn(r"<!-- BOY_SCREEN_GALLERY_START -->.*?<!-- BOY_SCREEN_GALLERY_END -->",
-              "<!-- BOY_SCREEN_GALLERY_START -->\n" + "\n".join(gallery) + "\n<!-- BOY_SCREEN_GALLERY_END -->",
-              text, flags=re.S)
-          if count != 1:
-              raise SystemExit("README gallery markers missing or duplicated")
-          readme.write_text(text)
-          PY
+          mkdir -p build/shot-samples
+          cp ../breaks/classics/the_winstons_amen_brother.wav ../breaks/classics/lyn_collins_think_about_it.wav build/shot-samples/
+          python3 tools/shots.py --samples build/shot-samples ../docs/imgs
+          python3 tools/gallery.py
       - name: Upload screenshot artifact
         uses: actions/upload-artifact@v4
         with:
@@ -140,7 +55,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add docs/imgs/*.png README.md
+          git add docs/imgs README.md
           if git diff --cached --quiet; then
             echo "Screenshots are already up to date."
             exit 0
@@ -163,11 +78,23 @@ jobs:
       - name: Install Zig and packaging tools
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq zip unzip
+          sudo apt-get install -y -qq zip unzip python3-pil qemu-user libc6-arm64-cross
           python3 -m pip install --user --break-system-packages ziglang
       - name: Build native AArch64 BOY and PortMaster archive
         run: |
           make -C r36 clean
           make -C r36 aarch64 CROSS="$GITHUB_WORKSPACE/decks4all/cross"
           make -C r36 port CROSS="$GITHUB_WORKSPACE/decks4all/cross"
-          unzip -l r36/dist/choppah-boy-0.6.zip | grep -F "choppah/port.json"
+          unzip -l r36/dist/choppah-boy-0.6.zip | tee build-zip.txt
+          for f in choppah.sh choppah/port.json choppah/choppah.aarch64 choppah/breaks.bank; do grep -F "$f" build-zip.txt; done
+      - name: Run the handheld binary's checks (emulated ARM)
+        working-directory: r36
+        env:
+          SDL_VIDEODRIVER: dummy
+          SDL_AUDIODRIVER: dummy
+          CHOPPAH_MIDI_DEV: none
+        run: |
+          mkdir -p build/test/samples
+          CHOPPAH_DATA=build/test/data CHOPPAH_SAMPLES=build/test/samples CHOPPAH_BANK=build/breaks.bank \
+            qemu-aarch64 -L /usr/aarch64-linux-gnu -E LD_LIBRARY_PATH="$GITHUB_WORKSPACE/decks4all/cross/lib" \
+            build/port/choppah/choppah.aarch64 --self-test

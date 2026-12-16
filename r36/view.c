@@ -1,20 +1,20 @@
 /* SPDX-License-Identifier: MPL-2.0 */
-/* CHOPPAH R36: the screen (part of main.c's unity build). CHOPPAH's engine and its pages' logic run unchanged; this
- * draws what they hold, sharp at the panel's own resolution, instead of the FM-1's 240x240 picture:
+/* CHOPPAH R36: the screen (part of main.c's unity build): what the instrument holds, drawn sharp at the panel's own
+ * resolution:
  *
  *   the transport    play / stop, the break, the pattern, the tempo, the two bars' beats
  *   the pages        HOME FX ARP SEQ EDIT TAP MIXER GLOBAL, always there (SELECT held: each shows its button)
  *   the parts        the page's parts (PERFORM SPLIT GENERATOR LOOP, CHAIN and the slots, ...) and where you are
  *   the page         its own picture (HOME: the waveform, the 16 slices, the 11 pads)
- *   K1-K4            each knob's name and value as CHOPPAH's foot has them (foot_knob: always the firmware's own),
+ *   K1-K4            each knob's name and value (foot_knob: instrument/controls.c),
  *                    greyed when off, and the stick that turns it
  *   the cheat sheet  what every button does in the layer held now
  *
  * Laid out for 720x720; other sizes scale (sizes in "u", 1/720 of the shorter side). */
 
 /* the layout: SQUARE (and 4:3, portrait) the 720x720 one stretched; WIDE (3:2 and wider) the page on the left at the
- * full height, the cheat sheet a column on the right; TINY (under 300 px) CHOPPAH's own 240x240 screen, as the FM-1
- * shows it, the cheat sheet over it while a layer is held. L_W x L_H: the page's room (at 0, 0); L_DH the design's
+ * full height, the cheat sheet a column on the right; TINY (under 300 px) the page at a glance (the waveform
+ * and the slices, the four knobs large), the cheat sheet over it while a layer is held. L_W x L_H: the page's room (at 0, 0); L_DH the design's
  * height (720, or 516 without the cheat sheet under the page) */
 enum { LM_SQUARE, LM_WIDE, LM_TINY };
 static int L_W = 720, L_H = 720, L_DH = 720, L_MODE;
@@ -98,7 +98,7 @@ static int vw_page(void)
     }
     return VP_HOME;
 }
-/* the button in the SELECT layer that opens FM-1 button b (the pages row shows it) */
+/* the button in the SELECT layer that opens button b (the pages row shows it) */
 static int vw_btn_glyph(int b)
 {
     int p;
@@ -224,24 +224,9 @@ static void vw_parts(void)
         snprintf(crumb, sizeof crumb, "%s", ext_active() ? "EXTERNAL CLOCK" : "");
         break;
     case PG_ARP:
-        if (arp_kind == AK_PACK) {
-            x = vw_tab(x, "PACK", 1);
-            snprintf(crumb, sizeof crumb, "%s", PK_SECTION[pk_section]);
-        } else if (arp_kind == AK_PAD) {
-            snprintf(t, sizeof t, "PAD %u", (unsigned)pfx_sel + 1u);
-            x = vw_tab(x, t, 1);
-            snprintf(crumb, sizeof crumb, "%s %s", BRK_FXT_NAME[usl(fxk())->type % BRK_NFXT], FXPG ? fx_part_name() : "MAIN");
-        } else if (arp_kind == AK_OFF) {
-            snprintf(t, sizeof t, "KEY %u", (unsigned)arp_key + 1u);
-            x = vw_tab(x, t, 1);
-        } else {
-            snprintf(t, sizeof t, "%c%u", arp_kind == AK_LOOP ? 'L' : 'S',
-                     (unsigned)(arp_kind == AK_LOOP ? arp_li : arp_si) + 1u);
-            x = vw_tab(x, t, 1);
-            x = vw_tab(x, "MAIN", !ly_part);
-            x = vw_tab(x, "MORE", ly_part);
-            snprintf(crumb, sizeof crumb, "%s", arp_kind == AK_LOOP ? lyL[arp_li].name : lyS[arp_si].name);
-        }
+        snprintf(t, sizeof t, "PAD %u", (unsigned)pfx_sel + 1u);
+        x = vw_tab(x, t, 1);
+        snprintf(crumb, sizeof crumb, "%s %s", BRK_FXT_NAME[usl(fxk())->type % BRK_NFXT], FXPG ? fx_part_name() : "MAIN");
         break;
     }
     (void)x;
@@ -357,39 +342,6 @@ static void vw_home(void)
              l == LY_PADS || l == LY_PADS2 ? COL_GRAY : COL_DIM, 0);
     }
 }
-
-/* the pages not yet drawn here: CHOPPAH's own picture of the page (its middle: under the tabs, over the foot),
- * smoothly scaled into the page's room. Each page gets its own picture in the next phases. */
-static SDL_Texture *vw_fb_tex;
-static uint32_t vw_fb_seen = 0xFFFFFFFFu;
-static void vw_fallback(void)
-{
-    static uint32_t px[240 * 148];
-    int i, ah = UY(404) - UY(140), aw = L_W - UX(16), w, h;
-    SDL_Rect dst;
-    if (!vw_fb_tex) {
-        SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "1");
-        vw_fb_tex = SDL_CreateTexture(g_ren, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, 240, 148);
-        SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "0");
-    }
-    if (!vw_fb_tex)
-        return;
-    if (lcd_changes != vw_fb_seen) {
-        vw_fb_seen = lcd_changes;
-        for (i = 0; i < 240 * 148; i++) {
-            uint16_t v = fb[44 * 240 + i], c = (uint16_t)(v >> 8 | v << 8);
-            uint32_t r = (c >> 11 & 31) * 255u / 31u, g = (c >> 5 & 63) * 255u / 63u, b = (c & 31) * 255u / 31u;
-            px[i] = 0xFF000000u | r << 16 | g << 8 | b;
-        }
-        SDL_UpdateTexture(vw_fb_tex, 0, px, 240 * 4);
-    }
-    h = ah, w = h * 240 / 148;
-    if (w > aw)
-        w = aw, h = w * 148 / 240;
-    dst = (SDL_Rect){(L_W - w) / 2, UY(140) + (ah - h) / 2, w, h};
-    SDL_RenderCopy(g_ren, vw_fb_tex, 0, &dst);
-}
-
 
 /* ------------------------------------------------------------------------------------------------- the page: FX --- */
 /* the chain: six slots in signal order, the focused one lit; under it the focused slot's every bank (MAIN, MORE, MOD;
@@ -534,7 +486,7 @@ static void vw_tap(void)
 {
     static uint32_t tap_seen, flash_t;
     int y = UY(140), i, beat = vw_st.step >= 0 ? (vw_st.step / 4) % 8 : -1, n = (int)(ui.ntaps < TAPS ? ui.ntaps : TAPS);
-    char t[24];
+    char t[40];
     if (ui.tap_last != tap_seen)
         tap_seen = ui.tap_last, flash_t = SDL_GetTicks();
     if (SDL_GetTicks() - flash_t < 120u)
@@ -558,7 +510,7 @@ static void vw_tap(void)
 
 /* ---------------------------------------------------------------------------------------- the knobs' banks --- */
 /* every bank of what the knobs edit, one row each (the part variable switched to read it, then put back: the main
- * thread holds the FM-1 here), the bank the knobs turn now lit */
+ * thread holds the instrument here), the bank the knobs turn now lit */
 static void vw_banks(int y, int ybot, uint8_t *part, uint32_t np, const char *const *names, int dim)
 {
     int x0 = UX(8), w = L_W - UX(16), lw = UX(86), avail = ybot - y, rh, i;
@@ -585,35 +537,17 @@ static void vw_banks(int y, int ybot, uint8_t *part, uint32_t np, const char *co
 }
 
 /* --------------------------------------------------------------------------------------------- the page: GLOBAL --- */
-/* the whole accordion open at once: every part's four values, the part the knobs turn lit; LINK says how it stands */
+/* every part at once with its values, the part the knobs turn lit */
 static void vw_global(void)
 {
-    static const char *const SEC[GPARTS] = {"CONNECT", "", "", "PLAY", "", "SYSTEM"};
-    int x0 = UX(8), w = L_W - UX(16), y = UY(140), lw = UX(120), rh = UY(36), i, k;
+    int x0 = UX(8), w = L_W - UX(16), y = UY(140), lw = UX(120), rh = UY(48), i, k;
     uint8_t was = ui.gpage;
     for (k = 0; k < (int)GPARTS; k++) {
         uint32_t g = G_ORDER[k];
-        int ry = y + k * (rh + UY(4)) + (k >= 3 ? UY(6) : 0) + (k >= 5 ? UY(6) : 0), lit = g == was;
+        int ry = y + k * (rh + UY(6)), lit = g == was;
         fill(x0, ry, lw - UX(6), rh, lit ? COL_HI : COL_BLOCK);
-        if (SEC[k][0])
-            text(1, FS(11), x0 + UX(8), ry + UY(2), SEC[k], lit ? COL_BG : COL_DIM, 0);
-        text(1, FS(18), x0 + UX(8), ry + rh - font_of(1, FS(18))->h - UY(3), GPART[g], lit ? COL_BG : COL_WHITE, 0);
+        text(1, FS(18), x0 + UX(8), ry + (rh - font_of(1, FS(18))->h) / 2, GPART[g], lit ? COL_BG : COL_WHITE, 0);
         ui.gpage = (uint8_t)g;
-        if (g == GP_LINK) {              /* LINK: how it stands, not four values */
-            char t[48];
-            if (link_up())
-                snprintf(t, sizeof t, "LINKED: %s", lk.name[0] ? lk.name : "CHOPPAH");
-            else if (lk.pending)
-                snprintf(t, sizeof t, "REQUEST FROM %s  (SEL APPROVES)", lk.name);
-            else if (lk.off)
-                snprintf(t, sizeof t, "OFF  -  OPEN IT AND PRESS SEL TO LOOK FOR CHOPPAHS");
-            else
-                snprintf(t, sizeof t, "LOOKING  -  %u NEARBY", (unsigned)link_found());
-            fill(x0 + lw, ry, w - lw, rh, lit ? mixc(COL_BG, COL_HI, 0.22f) : mixc(COL_BG, COL_BLOCK, 0.6f));
-            text_fit(1, FS(18), x0 + lw + UX(10), ry + (rh - font_of(1, FS(18))->h) / 2, w - lw - UX(20), t,
-                     link_up() ? COL_HI : lit ? COL_WHITE : COL_GRAY, 0);
-            continue;
-        }
         for (i = 0; i < 4; i++) {
             char v[24] = "";
             const char *nm = foot_knob((uint32_t)i, v);
@@ -690,55 +624,105 @@ static void vw_seq(void)
 }
 
 /* ------------------------------------------------------------------------------------------------ the page: ARP --- */
-/* the 11 black keys (what each plays: a pad's effect, a loop, a shot), the one shown framed, the ones sounding lit;
- * under them every bank of the shown one's knobs */
+/* the 11 black keys, each with its effect, the one shown framed, the ones sounding lit; under them every bank of the
+ * shown one's knobs */
 static void vw_arp(void)
 {
-    static const char *const LM[2] = {"MAIN", "MORE"};
     int x0 = UX(8), w = L_W - UX(16), y = UY(140), kw = (w - UX(4) * 10) / 11, kh = UY(54), i;
-    uint32_t mid, lit = arp_lit(&mid);
-    char t[16];
-    if (arp_kind == AK_PACK) {           /* the pack's own tab: CHOPPAH's picture */
-        vw_fallback();
-        return;
-    }
+    uint32_t lit = pfx_on(), ty = pfx_at(pfx_sel)->type, np = fx_npages(ty), p;
+    const char *nm[8];
+    char t[8];
     for (i = 0; i < (int)NPFX; i++) {
-        uint32_t kk;
-        const char *s = key_short((uint32_t)i, t, &kk);
-        int bx = x0 + i * (kw + UX(4)), on = lit >> i & 1u, sh = (uint32_t)i == arp_key;
-        fill(bx, y, kw, kh, on ? COL_HI : kk == BKK_OFF ? mixc(COL_BG, COL_BLOCK, 0.5f) : COL_BLOCK);
+        int bx = x0 + i * (kw + UX(4)), on = lit >> i & 1u, sh = (uint32_t)i == pfx_sel;
+        fill(bx, y, kw, kh, on ? COL_HI : COL_BLOCK);
         if (sh)
             frame(bx, y, kw, kh, UX(2) > 1 ? UX(2) : 2, COL_WHITE);
-        snprintf(t + 8, 8, "%d", i + 1);
-        text(1, FS(12), bx + UX(5), y + UY(3), t + 8, on ? COL_BG : COL_DIM, 0);
-        text_fit(1, FS(17), bx + kw / 2, y + kh - font_of(1, FS(17))->h - UY(5), kw - UX(4), s && s[0] ? s : "-",
-                 on ? COL_BG : kk == BKK_OFF ? COL_DIM : sh ? COL_WHITE : COL_GRAY, 1);
+        snprintf(t, sizeof t, "%d", i + 1);
+        text(1, FS(12), bx + UX(5), y + UY(3), t, on ? COL_BG : COL_DIM, 0);
+        text_fit(1, FS(17), bx + kw / 2, y + kh - font_of(1, FS(17))->h - UY(5), kw - UX(4), pfx_short((uint32_t)i),
+                 on ? COL_BG : sh ? COL_WHITE : COL_GRAY, 1);
     }
     y += kh + UY(14);
-    if (arp_kind == AK_OFF) {
-        text(1, FS(20), x0 + UX(4), y + UY(8), "THIS KEY PLAYS NOTHING IN THIS PACK", COL_GRAY, 0);
-        return;
-    }
-    if (arp_kind == AK_PAD) {
-        uint32_t ty = pfx_at(pfx_sel)->type, np = fx_npages(ty), p;
-        const char *nm[8];
-        for (p = 0; p < np && p < 8u; p++)
-            nm[p] = ty == FXT_MBCOMP ? MBP_TAB[p % NMBP] : XP_NAME[p % NXP];
-        vw_banks(y, UY(404), &pfx_part, np < 8u ? np : 8u, nm, 0);
-    } else
-        vw_banks(y, UY(404), &ly_part, 2u, LM, 0);
+    for (p = 0; p < np && p < 8u; p++)
+        nm[p] = XP_NAME[p % NXP];
+    vw_banks(y, UY(404), &pfx_part, np < 8u ? np : 8u, nm, 0);
 }
 
 /* ----------------------------------------------------------------------------------------------- the page: EDIT --- */
 /* the level's 16 items at once (SESSION: the patterns, PATTERN: its bars, BAR: its 16ths), the one framed lit, how many
- * events in each; EVENT keeps CHOPPAH's own picture (the event's every detail) */
+ * events in each; EVENT: the bar's lanes, each thing played where it falls; REC: how a take is recorded */
+static void vw_ed_rec(void)
+{
+    static const char *const WHAT[4] = {"WHAT IS RECORDED: THE BUTTONS, MIDI, OR BOTH", "NEW TAKE, ADDED TO WHAT PLAYS, OR OVER IT",
+                                        "THE LANES THAT RECORD (FOCUS: THE ONE SHOWN HERE)", "CLICKS BEFORE IT STARTS"};
+    int x0 = UX(8), w = L_W - UX(16), y = UY(140), rh = UY(44), i;
+    for (i = 0; i < 4; i++) {
+        char v[24] = "";
+        ed_rec_value(i, v);
+        fill(x0, y, w, rh, i & 1 ? mixc(COL_BG, COL_BLOCK, 0.5f) : COL_BLOCK);
+        text(1, FS(17), x0 + UX(12), y + (rh - font_of(1, FS(17))->h) / 2, ED_REC_K[i], COL_HI, 0);
+        text(1, FS(20), x0 + UX(130), y + (rh - font_of(1, FS(20))->h) / 2, v, COL_WHITE, 0);
+        text_fit(0, FS(15), x0 + UX(240), y + (rh - font_of(0, FS(15))->h) / 2, w - UX(250), WHAT[i], COL_GRAY, 0);
+        y += rh + UY(6);
+    }
+    text(1, FS(18), x0, y + UY(6), rc.on ? "RECORDING" : ui.rec ? "ARMED: PLAY STARTS IT" : "PRESS REC, THEN PLAY",
+         rc.on ? COL_WARN : COL_HI, 0);
+    text(0, FS(15), x0 + w, y + UY(8), "SELECT WALKS ON TO THE PATTERNS", COL_GRAY, 2);
+}
+static void vw_ed_event(void)
+{
+    int x0 = UX(8), w = L_W - UX(16), y = UY(140), lw = UX(86), gw = w - lw, rh = UY(38), l, i;
+    int32_t b0 = (int32_t)ed.bar * (int32_t)ED_BAR_T;
+    uint32_t k;
+    char t[24];
+    for (l = EF_HITS; l < EF_N; l++) {
+        int ry = y + (l - EF_HITS) * (rh + UY(5)), foc = ed.focus == EF_ALL || ed.focus == l;
+        fill(x0, ry, lw - UX(6), rh, ed.focus == l ? COL_HI : COL_BLOCK);
+        text(1, FS(16), x0 + (lw - UX(6)) / 2, ry + (rh - font_of(1, FS(16))->h) / 2, ED_LANE[l],
+             ed.focus == l ? COL_BG : foc ? COL_WHITE : COL_DIM, 1);
+        for (i = 0; i < 16; i++)
+            fill(x0 + lw + i * gw / 16, ry, gw / 16 - UX(2), rh, i == ed.step ? COL_LINE : mixc(COL_BG, COL_BLOCK, i & 4 ? 0.5f : 0.9f));
+    }
+    for (k = 0; k < pats.p[ed.pat].n; k += rc_len(ed_at(ed.pat, k))) {
+        const rc_ev_t *e = ed_at(ed.pat, k);
+        int sel = (int)k == ed.ev, up, ln = (int)ed_lane(e), ry, ex, ew = UX(6);
+        if ((int32_t)e->t < b0 || (int32_t)e->t >= b0 + (int32_t)ED_BAR_T || !ed_shown(ed.pat, e))
+            continue;
+        ry = y + (ln - EF_HITS) * (rh + UY(5));
+        ex = x0 + lw + (int)(((int32_t)e->t - b0) * gw / (int32_t)ED_BAR_T);
+        if ((up = ed_up(ed.pat, k)) >= 0)          /* held: as long as it is */
+            ew = (int)(((int32_t)ed_at(ed.pat, (uint32_t)up)->t - (int32_t)e->t) * gw / (int32_t)ED_BAR_T);
+        ew = ew < UX(6) ? UX(6) : ex + ew > x0 + w ? x0 + w - ex : ew;
+        fill(ex, ry + UY(4), ew, rh - UY(8), sel ? COL_HI : mixc(COL_BG, COL_AMB, 0.55f));
+        if (ln == EF_HITS && e->op == RC_KEY_DN && ew > UX(16)) {
+            snprintf(t, sizeof t, "%u", (e->a & 15u) + 1u);
+            text(1, FS(14), ex + UX(4), ry + (rh - font_of(1, FS(14))->h) / 2, t, sel ? COL_BG : COL_WHITE, 0);
+        }
+    }
+    frame(x0 + lw + ed.step * gw / 16 - UX(2), y - UY(2), gw / 16 + UX(2), 4 * (rh + UY(5)) - UY(1), UX(2) > 1 ? UX(2) : 2, COL_WHITE);
+    y += 4 * (rh + UY(5)) + UY(8);
+    if (ed_ev_ok())
+        ed_name(t, ed_at(ed.pat, (uint32_t)ed.ev));
+    else
+        snprintf(t, sizeof t, "NOTHING HERE");
+    text(1, FS(27), x0, y, t, ed_ev_ok() ? COL_HI : COL_GRAY, 0);
+    snprintf(t, sizeof t, "P%u  BAR %u  16TH %u", ed.pat + 1u, ed.bar + 1u, ed.step + 1u);
+    text(1, FS(18), x0 + w, y + UY(4), t, COL_WHITE, 2);
+    snprintf(t, sizeof t, "%u / %u", pats.nev, RC_SLOTS);
+    text(0, FS(15), x0 + w, y + UY(38), t, COL_GRAY, 2);
+    text(0, FS(15), x0, y + UY(38), ed_ev_ok() ? "SELECT: THE NEXT ONE   SEL + K4: DELETE, COPY" : "K1: A HIT HERE", COL_GRAY, 0);
+}
 static void vw_edit(void)
 {
     int x0 = UX(8), w = L_W - UX(16), y = UY(140), cw = (w - UX(6) * 7) / 8, ch = UY(56), i;
     uint32_t f;
     char t[24];
-    if (ed.lvl == ED_EVENT || (ed.lvl == ED_SESSION && ed.recit)) {
-        vw_fallback();
+    if (ed.lvl == ED_EVENT) {
+        vw_ed_event();
+        return;
+    }
+    if (ed.lvl == ED_SESSION && ed.recit) {
+        vw_ed_rec();
         return;
     }
     f = ed.lvl == ED_SESSION ? ed.pat : ed.lvl == ED_PATTERN ? ed.bar : ed.step;
@@ -1009,39 +993,69 @@ static void vw_cheat(void)
     }
 }
 
-/* the tiny layout: CHOPPAH's own screen, whole, at a whole multiple (sharp) */
-static SDL_Texture *vw_full_tex;
-static uint32_t vw_full_seen = 0xFFFFFFFFu;
+/* the tiny layout: the break, the tempo and the page, the waveform and the 16 slices, the four knobs large */
 static void vw_tiny(void)
 {
-    static uint32_t px[240 * 240];
-    int i, k;
-    SDL_Rect dst;
-    if (!vw_full_tex)
-        vw_full_tex = SDL_CreateTexture(g_ren, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, 240, 240);
-    if (!vw_full_tex)
-        return;
-    if (lcd_changes != vw_full_seen) {
-        vw_full_seen = lcd_changes;
-        for (i = 0; i < 240 * 240; i++) {
-            uint16_t v = fb[i], c = (uint16_t)(v >> 8 | v << 8);
-            uint32_t r = (c >> 11 & 31) * 255u / 31u, g = (c >> 5 & 63) * 255u / 63u, b = (c & 31) * 255u / 31u;
-            px[i] = 0xFF000000u | r << 16 | g << 8 | b;
+    static const char *const KN[4] = {"K1", "K2", "K3", "K4"};
+    int w = g_w, h = g_h, i, x, n = vw_b ? (int)(vw_b->nslices < 16u ? vw_b->nslices : 16u) : 0, s1 = fsize(15), s2 = fsize(11);
+    int wy = h * 38 / 240, wh = h * 52 / 240, by = h * 94 / 240, bh = h * 30 / 240, ky = h * 132 / 240, kh = h * 50 / 240;
+    char t[32];
+    if (playing_now())
+        fill_tri(6, 6, 6, 18, 16, 12, COL_HI);
+    else
+        fill(6, 7, 10, 10, COL_GRAY);
+    text_fit(1, s1, 22, 2, w / 2 - 24, vw_b ? break_name(set.brk) : "", COL_WHITE, 0);
+    snprintf(t, sizeof t, "P%u  %u.%u", set.pattern + 1u, set.tempo_x10 / 10u, set.tempo_x10 % 10u);
+    text(1, s1, w - 4, 2, t, ui.rec || rc.on ? COL_WARN : COL_WHITE, 2);
+    snprintf(t, sizeof t, "%s  %s", VP_NAME[vw_page()], ui.page == PG_FX ? (ui.fx_chain ? "CHAIN" : BRK_FXT_NAME[chs(ui.fx_focus % BRK_FX_SLOTS)->type % BRK_NFXT])
+             : ui.page == PG_ARP ? BRK_FXT_NAME[pfx_at(pfx_sel)->type % BRK_NFXT] : ui.page == PG_SEQ ? SEQL[ui.seq_lane] : ui.page == PG_EDIT ? ED_LVL[ed.lvl]
+             : ui.page == PG_GLOBAL ? GPART[ui.gpage] : ui.page == PG_MIX ? (ui.mpage == 0u ? "LEVELS" : ui.mpage == 1u ? "ROUTE" : "GROOVE")
+             : ui.page == PG_SPLIT ? "SPLIT" : ui.page == PG_GEN ? "GENERATOR" : ui.page == PG_LOOP ? "LOOP" : "");
+    fill(0, 21, w, 1, COL_LINE);
+    text(1, s2, 4, 23, t, COL_HI, 0);
+    if (n) {
+        vw_peaks(w - 8);
+        for (x = 0; x < w - 8; x++) {
+            uint32_t at = (uint32_t)((uint64_t)vw_b->len * (uint32_t)x / (uint32_t)(w - 8));
+            int a = vw_pk[x] * wh / 2 / 32768, on;
+            for (i = 0; i < n && !(at >= vw_b->slice[i] && at < vw_b->slice[i + 1]); i++)
+                ;
+            on = playing_now() && i == vw_st.slice;
+            fill(4 + x, wy + wh / 2 - a, 1, 2 * a + 1, on ? COL_HI : COL_GRAY);
         }
-        SDL_UpdateTexture(vw_full_tex, 0, px, 240 * 4);
+        if (playing_now() && vw_st.pos >= 0.f)
+            fill(4 + (int)(vw_st.pos * (w - 8) / vw_b->len), wy, 1, wh, COL_WHITE);
     }
-    k = (g_w < g_h ? g_w : g_h) / 240;
-    if (k < 1) {                         /* (smaller than the FM-1's screen: scaled down to fit) */
-        int m = g_w < g_h ? g_w : g_h;
-        dst = (SDL_Rect){(g_w - m) / 2, (g_h - m) / 2, m, m};
-    } else
-        dst = (SDL_Rect){(g_w - 240 * k) / 2, (g_h - 240 * k) / 2, 240 * k, 240 * k};
-    SDL_RenderCopy(g_ren, vw_full_tex, 0, &dst);
+    for (i = 0; i < 16; i++) {
+        int bx = 4 + (i % 8) * (w - 8) / 8, ry = by + (i / 8) * (bh / 2 + 1), on = i < n && i == vw_st.slice && playing_now();
+        fill(bx, ry, (w - 8) / 8 - 2, bh / 2 - 1, on ? COL_HI : vw_st.key == i ? COL_GRAY : COL_BLOCK);
+        snprintf(t, sizeof t, "%d", i + 1);
+        text(1, s2, bx + (w - 8) / 16, ry + (bh / 2 - font_of(1, s2)->h) / 2, t, on ? COL_BG : i < n ? COL_WHITE : COL_DIM, 1);
+    }
+    for (i = 0; i < 4; i++) {
+        int bx = 4 + (i & 1) * (w - 8) / 2, ry = ky + (i >> 1) * (kh + 2), st;
+        const char *nm = foot_knob((uint32_t)i, t);
+        st = foot_knob_state((uint32_t)i, t, 0);
+        fill(bx, ry, (w - 8) / 2 - 2, kh, COL_BLOCK);
+        text_fit(1, s2, bx + 5, ry + 2, w / 2 - 30, nm && nm[0] ? nm : "-", st == FOOT_ACTIVE ? COL_HI : COL_DIM, 0);
+        text(1, s2, bx + (w - 8) / 2 - 7, ry + 2, KN[i], COL_DIM, 2);
+        text_fit(1, fsize(22), bx + 5, ry + kh - font_of(1, fsize(22))->h, (w - 8) / 2 - 12, nm && nm[0] ? t : "",
+                 st == FOOT_ACTIVE ? COL_WHITE : COL_GRAY, 0);
+    }
 }
 
 /* ------------------------------------------------------------------------------------------------- the frame --- */
 static void menu_draw(void);
 static void editor_draw(void);
+static uint32_t rc_sig(void)                     /* the patterns, recorded and edited */
+{
+    uint32_t h = pats.nev, i;
+    for (i = 0; i < NPAT; i++)
+        h = h * 31u + pats.p[i].n + pats.p[i].lane[0] * 3u + pats.p[i].lane[1] * 5u + pats.p[i].lane[2] * 7u + pats.p[i].bars;
+    for (i = 0; i < pats.nev; i++)
+        h = h * 31u + rc_ev[i].t + ((uint32_t)rc_ev[i].a << 16);
+    return h;
+}
 static uint32_t draw_sig(void)                   /* what the picture depends on: no change, no new frame */
 {
     uint32_t h = 2166136261u, i;
@@ -1050,22 +1064,19 @@ static uint32_t draw_sig(void)                   /* what the picture depends on:
     MIX(vw_st.step); MIX(vw_st.slice); MIX(vw_st.pads); MIX(vw_st.key); MIX(playing_now());
     MIX(ui.page); MIX(ui.shown); MIX(ui.key_layer); MIX(ui.fx_focus); MIX(ui.fx_chain); MIX(ui.mpage); MIX(ui.gpage);
     MIX(ui.seq_lane); MIX(ui.rt_row); MIX(ui.rec); MIX(set.brk); MIX(set.pattern); MIX(set.tempo_x10);
-    MIX(lit_keys); MIX(lit_btn); MIX(held_keys); MIX(held_btn); MIX(p_dirty); MIX(master); MIX(ui_mode);
-    MIX(g_w * 7 + g_h); MIX(layer_now()); MIX(vw_b);
+    MIX(pfx_on()); MIX(held_keys); MIX(held_btn); MIX(p_dirty); MIX(master); MIX(ui_mode);
+    MIX(g_w * 7 + g_h); MIX(layer_now()); MIX((uint32_t)(uintptr_t)vw_b);
     for (i = 0; i < NP; i++)
         MIX(p_held[i]);
     for (i = 0; i < 4; i++) {
         const char *nm = foot_knob(i, t);
-        MIX(nm);
+        MIX((uintptr_t)nm);
         while (nm && *nm) MIX(*nm++);
         for (nm = t; *nm; nm++) MIX(*nm);
     }
-    if (vw_page() != VP_HOME)
-        MIX(lcd_changes);
-    MIX(ui.fx_page); MIX(ui.ntaps); MIX(ui.tap_last); MIX(set.swing);
-    MIX(ui.seq_step); MIX(vw_st.bar16); MIX(arp_key); MIX(arp_kind); MIX(pfx_sel); MIX(pfx_part); MIX(ly_part);
-    MIX(ed.lvl); MIX(ed.pat); MIX(ed.bar); MIX(ed.step); MIX(ed.focus); MIX(rc.on); MIX(rp.on); MIX(rp.run); MIX(pat_next);
-    MIX(lk.pending); MIX(lk.off);
+    MIX(wo_f != 0); MIX(ui.fx_page); MIX(ui.ntaps); MIX(ui.tap_last); MIX(set.swing);
+    MIX(ui.seq_step); MIX(vw_st.bar16); MIX(pfx_sel); MIX(pfx_part);
+    MIX(ed.lvl); MIX(ed.pat); MIX(ed.bar); MIX(ed.step); MIX(ed.focus); MIX(ed.ev); MIX(ed.recit); MIX(rc_sig()); MIX(rc.on); MIX(rp.on); MIX(rp.run); MIX(pat_next);
     if (playing_now())
         MIX((int)(vw_st.pos / 512.f));   /* (the playhead: about 90 moves a second at most) */
     if (SDL_GetTicks() < g_toast_t || SDL_GetTicks() < g_vol_t)
@@ -1077,14 +1088,14 @@ static void ui_init(void)
 {
     SDL_SetRenderDrawBlendMode(g_ren, SDL_BLENDMODE_NONE);
     if (!getenv("CHOPPAH_NOPREVOL") && master == 2048u)
-        master = 3600u;                          /* (the FM-1's pot halfway is quiet on a handheld's speaker) */
+        master = 3600u;                          /* (halfway is quiet on a handheld's speaker) */
 }
 static int draw_frame(void)                      /* drawn (to present) or not: nothing changed */
 {
     static uint32_t last_draw;
     uint32_t sig;
-    brk_status(&vw_st);
-    vw_b = brk_get_break();
+    brk_status_ctx(eng, &vw_st);
+    vw_b = brk_get_break_ctx(eng);
     sig = draw_sig();
     if (ui_mode == 0 && sig == draw_sig_last && SDL_GetTicks() - last_draw < 1000u)
         return 0;                                /* nothing new to show */
@@ -1118,7 +1129,6 @@ static int draw_frame(void)                      /* drawn (to present) or not: n
             case VP_SEQ: vw_seq(); break;
             case VP_ARP: vw_arp(); break;
             case VP_EDIT: vw_edit(); break;
-            default: vw_fallback(); break;
             }
             vw_knobs();
             vw_cheat();

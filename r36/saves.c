@@ -1,24 +1,27 @@
 /* SPDX-License-Identifier: MPL-2.0 */
-/* CHOPPAH R36: the FM-1's flash in a file, save slots and autosave (part of main.c's unity build).
+/* CHOPPAH R36: what SAVE keeps in a file, save slots and autosave (part of main.c's unity build).
  *
- * state.bin is the FM-1's flash: the store's objects (settings, patterns, the pack's state...) and the data area
- * (the pack's breaks, the recordings). It is written whenever the firmware writes its flash (SAVE, a pack coming in),
- * so the next start is a power-on with it, as on the FM-1: what SAVE kept comes back.
+ * state.bin is the store (instrument/storage.c): its objects (settings, patterns, the pack's state...) and the data area
+ * (the pack's breaks, the recordings). It is written whenever either changes (SAVE, a pack coming in), so the next start
+ * carries on with it. The format is 0.5's, both ways. Before this version first writes over a state.bin of 0.5's, a copy
+ * of it is kept as state-0.5.bin; one that can't be read is put aside as state.bin.unreadable, never written over.
  *
  * A save (.chsave) is a snapshot of everything as it is now, unsaved changes too: what SAVE would write, taken
- * without SAVE's side effects (the flash, the SAVE light and the layer are left alone), plus the pack. Eight slots
+ * without SAVE's side effects (the store and what SAVE has to keep are left alone), plus the pack. Eight slots
  * are yours (SAVE TO SLOT); the autosaves are apart: every few minutes while something changed (the R36 menu sets
  * how often), and when CHOPPAH quits, each its own file, the newest AUTOSAVE_KEEP kept. Named like
  *     AUTOSAVE  TUE 08 DEC 2026  15:42
  * (the day, its month in letters, the year in full and a 24-hour clock: no one reads 08/12 the wrong way round).
- * Loading one restarts the FM-1 with it (its RAM forgotten, as a power-on). */
+ * Loading one restarts CHOPPAH with it. */
 
 #define SAVE_MAGIC "CHR36SV1"
 #define USER_SLOTS 8
 #define AUTOSAVE_KEEP 12
 static int pref_autosave_min = 5;        /* 0 off, else minutes */
 static int pref_layout;                  /* 0 panels, 1 full screen */
-static uint8_t g_state_frozen;           /* a load restarts: don't write the old flash over the new */
+static uint8_t g_state_frozen;           /* a load restarts: don't write the old store over the new */
+static int pref_native;                  /* this version has written state.bin (0.5 leaves the mark out) */
+static void prefs_save(void);
 static int pref_quality = 22050;         /* the sample editor's pack: 22050, 16000 or 11025 Hz */
 static uint32_t as_last_saved_t;         /* the last autosave (Unix time), for the status line */
 static void autosave_now(const char *why, int force);
@@ -104,16 +107,33 @@ static void jobs_wait(void)
         SDL_Delay(5);
 }
 
+static uint8_t *file_read(const char *path, size_t *n)
+{
+    FILE *f = fopen(path, "rb");
+    long len;
+    uint8_t *b = 0;
+    if (!f)
+        return 0;
+    fseek(f, 0, SEEK_END);
+    len = ftell(f);
+    fseek(f, 0, SEEK_SET);
+    if (len > 0 && (b = malloc((size_t)len)) && fread(b, 1, (size_t)len, f) != (size_t)len) {
+        free(b);
+        b = 0;
+    }
+    fclose(f);
+    *n = b ? (size_t)len : 0;
+    return b;
+}
+
 /* ------------------------------------------------------------------------------------------ the image itself --- */
 /* the store's objects and the data area: OBJS u32, each object's length (0xFFFFFFFF: none) and bytes, the data
  * area's length and bytes */
 #define DATA_BYTES (DATA_TOP - DATA_BASE)
-static size_t image_size(void) { return 4u + OBJ_NOBJ * (4u + PLAT_STORE_MAX) + 4u + DATA_BYTES; }
+static size_t image_size(void) { return 4u + OBJ_NOBJ * (4u + STORE_MAX) + 4u + DATA_BYTES; }
 static uint8_t *image_put(uint8_t *p)
 {
     uint32_t o;
-    store_ready();
-    data_init();
     put32(&p, OBJ_NOBJ);
     for (o = 0; o < OBJ_NOBJ; o++) {
         put32(&p, store_len[o] < 0 ? 0xFFFFFFFFu : (uint32_t)store_len[o]);
@@ -140,15 +160,13 @@ static int image_get(const uint8_t *p, size_t n)   /* into the store and the dat
             return -1;
         len = get32(q), q += 4;
         if (len != 0xFFFFFFFFu) {
-            if (len > PLAT_STORE_MAX || q + len > end)
+            if (len > STORE_MAX || q + len > end)
                 return -1;
             q += len;
         }
     }
     if (q + 4 > end || get32(q) != DATA_BYTES || q + 4 + DATA_BYTES > end)
         return -1;
-    store_ready();
-    data_init();
     q = p + 4;
     for (o = 0; o < OBJ_NOBJ; o++)
         store_len[o] = -1;
@@ -166,7 +184,7 @@ static int image_get(const uint8_t *p, size_t n)   /* into the store and the dat
     return 0;
 }
 
-/* ---------------------------------------------------------------------------------------- state.bin: the flash --- */
+/* ---------------------------------------------------------------------------------------- state.bin: the store --- */
 static uint32_t st_writes_seen, st_changed_t;
 static void state_path(char *p, size_t n) { snprintf(p, n, "%s/state.bin", g_dir); }
 static void state_load(void)
@@ -177,7 +195,7 @@ static void state_load(void)
     uint8_t *b;
     state_path(p, sizeof p);
     if (!(f = fopen(p, "rb"))) {
-        r36_log("no state.bin yet: a new FM-1");
+        r36_log("no state.bin yet: a first start");
         return;
     }
     fseek(f, 0, SEEK_END);
@@ -187,11 +205,32 @@ static void state_load(void)
     if (b && fread(b, 1, (size_t)n, f) == (size_t)n && n > 12 && !memcmp(b, "CHR36ST1", 8) &&
         crc32_buf(0, b + 8, (size_t)n - 12) == get32(b + n - 4) && !image_get(b + 8, (size_t)n - 12))
         r36_log("state.bin loaded");
-    else
-        r36_log("state.bin unreadable: starting as a new FM-1");
+    else {
+        char q[1200];
+        snprintf(q, sizeof q, "%s.unreadable", p);
+        r36_log("state.bin unreadable: put aside as %s", q);
+        rename(p, q);
+    }
     free(b);
     fclose(f);
     st_writes_seen = store_writes + data_writes;
+}
+static void state_keep_05(void)          /* the state.bin 0.5 left, once, before this version's first write over it */
+{
+    char p[1100], q[1100];
+    uint8_t *b;
+    size_t n;
+    if (pref_native)
+        return;
+    snprintf(q, sizeof q, "%s/state-0.5.bin", g_dir);
+    state_path(p, sizeof p);
+    if (access(q, F_OK) && (b = file_read(p, &n))) {
+        if (write_file(q, b, n))
+            r36_log("could not write %s", q);
+        free(b);
+    }
+    pref_native = 1;
+    prefs_save();
 }
 static void state_save(int now)
 {
@@ -200,6 +239,7 @@ static void state_save(int now)
     uint8_t *b, *e;
     if (g_state_frozen)
         return;
+    state_keep_05();
     if (!(b = malloc(n)))
         return;
     memcpy(b, "CHR36ST1", 8);
@@ -213,7 +253,7 @@ static void state_save(int now)
     } else
         write_later(p, b, (size_t)(e - b));
 }
-static void state_poll(void)                    /* the firmware wrote its flash: into the file, once it settles */
+static void state_poll(void)                    /* the store changed: into the file, once it settles */
 {
     uint32_t w = store_writes + data_writes;
     if (w != st_writes_seen) {
@@ -224,23 +264,17 @@ static void state_poll(void)                    /* the firmware wrote its flash:
         state_save(0);
     }
 }
-static void state_save_now(void)
-{
-    jobs_wait();
-    if (st_changed_t || store_writes + data_writes != st_writes_seen)
-        state_save(1);
-}
 
 /* ------------------------------------------------------------------------------------------------ a snapshot --- */
 /* everything as it is: what SAVE would write (the settings as yours, the recordings, the pack's state), taken into
- * the image, then the flash and the app's own bookkeeping put back exactly as they were */
+ * the image, then the store and the app's own bookkeeping put back exactly as they were */
 static uint8_t *snap_store_bak, *snap_data_bak;
 static uint8_t *snapshot(size_t *len, const char *name)
 {
     size_t n = 8 + 4 + 4 + 64 + 64 + image_size() + 4;
     uint8_t *b = malloc(n), *e;
     int store_len_bak[OBJ_NOBJ];
-    uint32_t sw = store_writes, st = store_tries, dw = data_writes, rs = rc_seq, ec = pats.ev_crc, ms = mq_saved;
+    uint32_t sw = store_writes, dw = data_writes, rs = rc_seq, ec = pats.ev_crc, ms = mq_saved;
     uint8_t rd = rc_dirty;
     char note[64];
     time_t now = time(0);
@@ -252,18 +286,16 @@ static uint8_t *snapshot(size_t *len, const char *name)
         free(b);
         return 0;
     }
-    store_ready();
-    data_init();
     memcpy(snap_store_bak, store, sizeof store);
     memcpy(store_len_bak, store_len, sizeof store_len);
     memcpy(snap_data_bak, data_area, DATA_BYTES);
     rc_dirty = 1u;                               /* (SAVE's three objects, as save_all writes them) */
     (void)rc_save();
     rc_yours(1);
-    (void)plat_store_save(OBJ_SETTINGS, &set, sizeof set);
+    (void)store_save(OBJ_SETTINGS, &set, sizeof set);
     rc_yours(0);
-    (void)plat_store_save(OBJ_PAT, &pats, sizeof pats);
-    (void)plat_store_save(OBJ_MQ, &mq, sizeof mq);
+    (void)store_save(OBJ_PAT, &pats, sizeof pats);
+    (void)store_save(OBJ_MQ, &mq, sizeof mq);
 
     memcpy(b, SAVE_MAGIC, 8);
     e = b + 8;
@@ -277,14 +309,14 @@ static uint8_t *snapshot(size_t *len, const char *name)
     put32(&e, crc32_buf(0, b, (size_t)(e - b)));
     *len = (size_t)(e - b);
 
-    memcpy(store, snap_store_bak, sizeof store);   /* the flash and the app as they were */
+    memcpy(store, snap_store_bak, sizeof store);   /* the store and the app as they were */
     memcpy(store_len, store_len_bak, sizeof store_len);
     memcpy(data_area, snap_data_bak, DATA_BYTES);
-    store_writes = sw, store_tries = st, data_writes = dw;
+    store_writes = sw, data_writes = dw;
     rc_seq = rs, pats.ev_crc = ec, mq_saved = ms, rc_dirty = rd;
     return b;
 }
-/* on quit: the FM-1 as you leave it (as if you'd pressed SAVE), so the next start carries on where you were */
+/* on quit: CHOPPAH as you leave it (as if you'd pressed SAVE), so the next start carries on where you were */
 static void state_resume_save(void)
 {
     size_t n, k;
@@ -300,6 +332,7 @@ static void state_resume_save(void)
         memcpy(e, s + 144, k);
         e += k;
         put32(&e, crc32_buf(0, b + 8, k));
+        state_keep_05();
         state_path(p, sizeof p);
         if (write_file(p, b, (size_t)(e - b)))
             r36_log("could not write %s", p);
@@ -327,24 +360,6 @@ static int save_info(const char *path, save_info_t *si)
     }
     fclose(f);
     return si->ok ? 0 : -1;
-}
-static uint8_t *file_read(const char *path, size_t *n)
-{
-    FILE *f = fopen(path, "rb");
-    long len;
-    uint8_t *b = 0;
-    if (!f)
-        return 0;
-    fseek(f, 0, SEEK_END);
-    len = ftell(f);
-    fseek(f, 0, SEEK_SET);
-    if (len > 0 && (b = malloc((size_t)len)) && fread(b, 1, (size_t)len, f) != (size_t)len) {
-        free(b);
-        b = 0;
-    }
-    fclose(f);
-    *n = b ? (size_t)len : 0;
-    return b;
 }
 
 /* "TUE 08 DEC 2026  15:42" */
@@ -378,7 +393,7 @@ static int slot_save(int slot)
     return 0;
 }
 
-/* a save in: the flash becomes it and the FM-1 starts again (main's restart) */
+/* a save in: the store becomes it and CHOPPAH starts again (main's restart) */
 static int save_load(const char *path)
 {
     size_t n;
@@ -511,6 +526,8 @@ static void prefs_load(void)
             pref_layout = v;
         else if (!strcmp(k, "quality"))
             pref_quality = v == 16000 || v == 11025 ? v : 22050;
+        else if (!strcmp(k, "native"))
+            pref_native = v;
         else if (!strcmp(k, "volume"))
             master = (uint32_t)(v < 0 ? 0 : v > 4096 ? 4096 : v);
     }
@@ -523,6 +540,7 @@ static void prefs_save(void)
     snprintf(p, sizeof p, "%s/r36.conf", g_dir);
     if (!(f = fopen(p, "w")))
         return;
-    fprintf(f, "autosave=%d\nlayout=%d\nvolume=%u\nquality=%d\n", pref_autosave_min, pref_layout, master, pref_quality);
+    fprintf(f, "autosave=%d\nlayout=%d\nvolume=%u\nquality=%d\nnative=%d\n", pref_autosave_min, pref_layout, master, pref_quality,
+            pref_native);
     fclose(f);
 }

@@ -2,8 +2,8 @@
 /* CHOPPAH R36: MIDI in from a controller (part of main.c's unity build). Linux's raw MIDI device (/dev/snd/midiC*D*,
  * no ALSA library: the bytes as they come), looked for every 2 s while there is none, so a controller can be plugged
  * in at any time; CHOPPAH_MIDI_DEV names another file (a FIFO for tests). A message learnt on the MIDI MAPPING page
- * does its action (input.c's mm[]); every other one goes to CHOPPAH as the FM-1's USB MIDI, so its own map (GLOBAL >
- * MIDI: slices on notes 48-63, K1-K4 on CC 20-23, the clock, ...) works as on the FM-1. */
+ * does its action (input.c's mm[]); every other one goes to CHOPPAH's own map (slices on
+ * notes 48-63, K1-K4 on CC 20-23, the clock, ...: instrument/midi_map.c). */
 #include <fcntl.h>
 
 static int midi_fd = -1;
@@ -58,11 +58,9 @@ static void midi_open(void)
         r36_log("[midi] in: %s", midi_name);
 }
 
-static void midi_to_choppah(uint8_t st, uint8_t d1, uint8_t d2)   /* the FM-1's USB MIDI in (plat_host.c's queue) */
+static void midi_to_choppah(uint8_t st, uint8_t d1, uint8_t d2)   /* CHOPPAH's own map (instrument/midi_map.c) */
 {
-    uint32_t cin = st >= 0xF0u ? 0x0Fu : st >> 4u;
-    min_q[mi_w % MQ] = (cin | (uint32_t)st << 8 | (uint32_t)d1 << 16 | (uint32_t)d2 << 24) & ~0xF0u;
-    min_port[mi_w++ % MQ] = PORT_USB;
+    midi_in(st, d1, d2);
 }
 static void midi_msg(uint8_t st, uint8_t d1, uint8_t d2)
 {
@@ -128,7 +126,7 @@ static void midi_byte(uint8_t b)
         midi_nd = 0;                     /* (running status: the next data bytes reuse it) */
     }
 }
-static void midi_poll(void)                       /* each pass of the main loop, the FM-1 held */
+static void midi_poll(void)                       /* each pass of the main loop, the instrument held */
 {
     uint8_t buf[256];
     ssize_t n, i;
