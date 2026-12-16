@@ -1,0 +1,18 @@
+01-home	HOME: the break, its slices, the pads
+02-home-slice	A slice held: its own loop
+03-split	HOME: SPLIT
+04-generator	HOME: GENERATOR
+05-loop	HOME: LOOP
+06-fx	FX: the chain
+07-arp	ARP: effects on the black keys
+08-seq	SEQ: a recorded pattern
+09-edit	EDIT: the session
+10-edit-event	EDIT: one event
+11-mixer	MIXER
+12-global	GLOBAL
+13-pages	SELECT held: the pages
+14-menu	The R36 menu
+15-button-mapping	BUTTON MAPPING
+16-midi-mapping	MIDI MAPPING
+17-editor-files	SAMPLE EDITOR: the files
+18-editor	SAMPLE EDITOR: the cuts

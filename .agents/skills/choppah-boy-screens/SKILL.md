@@ -2,23 +2,25 @@
 
 Use this workflow whenever adding, renaming, or materially changing a user-facing CHOPPAH BOY screen.
 
+The interface is Kim Schultz's design. Keep its layout, colours, type and wording unless a change to the design is what was
+asked for; new screens follow the ones there are (`r36/view.c`, `r36/menu.c`, `r36/editor.c`).
+
 ## Source of truth
 
-- Register each top-level screen exactly once in `r36/native_main.c` in the `boy_screens` registry.
-- Give it a stable, lowercase, filename-safe slug and a user-facing title.
-- Keep screen navigation and activation synchronized with the registry. Do not add a second hardcoded screenshot list.
-- Screen rendering must use the real native SDL2 renderer and production drawing path. Never substitute mockups or a separate simulator.
+- Register each screen exactly once in `r36/tools/screens.txt`: a stable, lowercase, filename-safe name, a title, and the
+  buttons that get there. There is no second screenshot list.
+- Pictures come from the real program (`r36/tools/shots.py`), never from mockups or a separate simulator.
 
 ## Screenshot requirements
 
-- The native `--capture-screenshots` mode must enumerate the registry; do not manually append one-off capture calls.
-- Give every screen deterministic fixture state so CI output is stable and representative.
-- Capture at least one useful populated state per registered screen. Add further state captures only when they communicate a materially different UI state.
-- The capture manifest and PNG output must contain every registry entry. CI must fail if any registered screen is missing or cannot be captured.
+- Each entry starts from an empty data folder, so the pictures are stable and representative.
+- Show at least one useful, populated state of a screen. Add another only when it looks materially different.
+- CI fails if a listed screen can't be photographed.
+- Look at 720x720, 640x480, 1280x720, 480x320 and 240x240 (`shots.py --res`) before merging.
 
 ## Documentation and validation
 
-- The Native BOY workflow converts captures to optimized PNGs and regenerates the README gallery between `BOY_SCREEN_GALLERY_START/END` markers.
-- Do not hand-edit the generated gallery.
-- Run the native build, smoke tests, screenshot capture, and PortMaster build before merging.
-- When adding a screen, update its navigation/controls documentation and ensure its title and stable slug are clear.
+- The Native BOY workflow takes the pictures and regenerates the README gallery between the
+  `BOY_SCREEN_GALLERY_START/END` markers (`r36/tools/gallery.py`). Do not hand-edit it.
+- Run `make host test`, the screenshots and the PortMaster build before merging.
+- When a screen's controls change, update `r36/README.md` and `r36/port/choppah/CONTROLS.md`.

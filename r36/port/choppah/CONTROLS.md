@@ -1,81 +1,112 @@
-# CHOPPAH BOY — native controls
+# CHOPPAH BOY — controls (0.6)
 
-CHOPPAH BOY is a standalone native SDL2 / PortMaster instrument. Playback, sequencing and FX use caller-owned contexts from CHOPPAH SDK; the app does not load FM-1 firmware or a simulator.
+CHOPPAH by Laurens Profittlich (github.com/profikid/choppah-boy, MPL-2.0). Interface and R36 port: Kim Schultz · @kimschultz.jpg · kimschultz.com.br.
+Bug reports: Instagram @kimschultz.jpg.
 
-## Performance
+The cheat sheet at the bottom of the screen always shows what each button does in the layer you are holding.
 
-- D-pad + Y / X / A / B: hold slices 1–8.
-- Hold R1: select the upper slice bank (slices 9–16).
-- Release a button to stop its held slice.
-- R2 or Start: play / stop transport (Start acts when you let it go).
-- Right stick: tempo, on every page. Up / down one BPM, left / right a tenth; hold it to go on.
-- Left stick: browse WAV samples; Back: load the highlighted sample.
-- Hold L1 + Y / X / A / B: momentary FX pads.
-- Hold L1 + Back: start / stop stereo output recording.
-- Start + Back together, or Guide: quit. A quits, B stays; the session is saved.
+## How the buttons work
 
-## Tempo of a sample
+- Slices and pads sound the moment you press them (no button that plays ever waits to see if it is a hold).
+- START and SELECT are the only tap-or-hold buttons: hold one and its layer is on at once; let go quickly
+  (under a quarter second, nothing else pressed) and it does its tap.
+- L2 is SEL (CHOPPAH's shift) in every layer, so all of CHOPPAH's SEL combinations work.
+- The sticks are always K1-K4 (left: K1 left/right, K2 up/down; right: K3, K4). Hold a slice or a pad and turn
+  them to tune it. With SELECT held the left stick is the volume.
+- SELECT + START held together: the R36 menu.
 
-- A number in the file name (`amen_170.wav`) is taken as its tempo when the length agrees; otherwise the length decides (1, 2 or 4 bars, 85 to 180 BPM).
-- Loading while stopped takes the sample's tempo. While playing, the tempo that is on stays.
-- Of a longer file the first four bars are used.
+## PLAY (nothing held)
 
-## Pages
-
-- L3: open FX chain; press L3 again to return to performance.
-- R3: open the one-lane 16-step sequencer; press R3 again to return.
-- Hold R1 + press L3: open the waveform slice editor. Press L3 to leave it.
-- In the slice editor, D-pad left/right selects one of the 15 internal cut points; up/down moves it. Hold R1 for fine movement.
-
-## FX chain and pads
-
-- Keyboard Q / W / E / R: hold one of four FX pads.
-- F: open the six-slot FX chain. Left/right selects a slot; E cycles its effect; T bypasses it; comma/period change slot mix; W/V change master wet.
-- Hold L1 and press Y/X/A/B for the four momentary FX pads. Release the face button to release its effect.
-
-## Sequencer
-
-- Left / right: select step.
-- Up / down: change the selected step's slice.
-- Enter / A: toggle step on/off.
-- R / controller B: cycle ratchet 1–4.
-- P / controller X: cycle probability.
-- Z / X: pitch down/up.
-- Controller D-pad: left/right selects step, up/down changes slice. A toggles, B ratchets, X changes probability, Y raises the pitch and R1 + Y lowers it.
-
-## Slice editor
-
-- C: open/close the waveform slice editor on keyboard.
-- Left / right: select one of the 15 internal cut points.
-- Up / down: move the selected cut point while preserving ordered, non-overlapping slices.
-- Page Up / Page Down: fine adjustment.
-- Custom cut points are included in session saves.
-
-## Recording, MIDI and session
-
-- M: start / stop recording the final stereo output.
-- Controller L1 + Back: start / stop recording.
-- Recordings are 44.1 kHz stereo 16-bit WAV files under `data/recording-*.wav`.
-- MIDI notes 36–51 trigger slices 1–16; MIDI Start / Continue / Stop control transport and 24 PPQN MIDI Clock controls tempo.
-- MIDI input auto-detects the first `/dev/snd/midiC*D*` device. Set `CHOPPAH_MIDI_DEVICE` to select a specific raw-MIDI device.
-- F5: save session; F9: restore session.
-- Session state is saved on exit and restored at startup in `data/session.bin`. Version 0.5's `data/state.bin` is never written, so going back to 0.5 finds it as it was.
-
-## Keyboard
-
-| Key | Action |
+| Button | |
 |---|---|
-| Left / Up | Previous sample |
-| Right / Down | Next sample |
-| Enter | Load selected WAV |
-| Space | Play / stop |
-| 1–8 | Hold slices 1–8 (release to stop) |
-| - / = | Tempo down / up |
-| M | Start / stop recording |
-| F | FX chain |
-| S | Step sequencer |
-| C | Waveform slice editor |
-| F5 / F9 | Save / restore session |
-| Escape | Quit (asks first) |
+| D-pad LEFT UP RIGHT DOWN | slices 1-4 |
+| Y X A B | slices 5-8 |
+| hold R1 + the same | slices 9-16 |
+| hold L1 + the same | pads R8 R16 R32 REV GLT HLF STP GAT |
+| hold L1 + R1 + LEFT UP RIGHT | pads RND FLT DUB |
+| R2 | PLAY / STOP |
+| L2 | SEL |
+| L3 / R3 (click the sticks) | the break - / + |
+| START tap | REC |
+| SELECT tap | the next item (CHOPPAH's SELECT) |
 
-Samples are WAV files in the `samples/` directory or in pack folders up to two directory levels deep. SDL2 decodes supported WAV formats and converts them to mono 44.1 kHz engine PCM. The native app owns its UI, controls, audio, MIDI input, recording and storage; CHOPPAH SDK is its only shared engine implementation.
+## Hold SELECT: PAGES
+
+| Button | |
+|---|---|
+| Y X A B | HOME, FX, ARP, SEQ |
+| UP LEFT RIGHT DOWN | EDIT, TAP, MIXER, GLOBAL |
+| (a page's button again) | its next part |
+| L1 / R1 | OCT - / OCT + |
+| left stick | volume |
+| START | the R36 menu |
+
+## Hold START: NAVIGATE
+
+| Button | |
+|---|---|
+| UP / DOWN | walk up / down the page's items |
+| LEFT / RIGHT | PRESETS - / + |
+| Y | tap tempo |
+| X | SAVE |
+| A | UNDO / REDO |
+| B | FX slot on / off (CHOPPAH's SEL + FX) |
+| L3 / R3 | pattern - / + |
+| SELECT | the R36 menu |
+
+## The R36 menu (SELECT + START)
+
+RESUME · SAVE TO SLOT (8 slots) · LOAD (slots and autosaves) · SAMPLE EDITOR ·
+RECORD TO WAV (again: stop; into `data/recordings/`) · BUTTON MAPPING · MIDI MAPPING ·
+AUTOSAVE (off, 2, 5, 10, 15 min) ·
+CHEAT SHEET (always, or only while holding a layer) · VOLUME · QUIT. CHOPPAH keeps playing under it.
+D-pad to move, A to pick, LEFT / RIGHT to change, B back.
+
+Autosaves never overwrite your slots: they are named like `AUTOSAVE  TUE 08 DEC 2026  15:42`, the newest 12 kept.
+One is made on quit and before every load. Quitting also keeps where you were: the next start carries on.
+
+## Button mapping (menu > BUTTON MAPPING)
+
+Every layer has its own tab: PLAY, HOLD R1, HOLD L1, L1 + R1, HOLD SELECT, HOLD START, and TAPS (a quick press of
+START or SELECT). L1 / R1 (or LEFT / RIGHT) change the tab, UP / DOWN pick a button, A opens the action list
+(LEFT / RIGHT jump a group: slices, pads, pages, play and save, navigate, knobs, layer key, R36), X clears it,
+Y puts the layer back as it came, START puts everything back. Every change is saved at once.
+
+No conflicts are kept:
+- an action is on one button a layer: picking one that is on another button asks to swap the two;
+- a button held to open a layer does nothing else in it (shown locked);
+- L1 and R1 open the layers; taking that away first tells you which layers go off;
+- SELECT + START is always the R36 menu (nothing can take it). The sticks are always K1-K4.
+
+## MIDI mapping (menu > MIDI MAPPING)
+
+Plug a USB MIDI controller in (any time: it is found by itself). Everything it sends goes to CHOPPAH's own MIDI map
+as on the FM-1 (GLOBAL > MIDI: slices on notes 48-63, pads 64-74, K1-K4 on CC 20-23, the clock, start / stop).
+To give a note or a knob another job: A on LEARN A NEW ONE, play the note or move the knob, pick the action.
+A knob can turn K1-K4 (K FOLLOWS THE CC). On a learnt one: A changes its action, Y learns its note / knob again,
+X deletes it. Learning one that is already used asks first. The page shows the last message in, live.
+
+## Other screens
+
+720x720 is the reference. 3:2 and wider screens get the cheat sheet as a column on the right; screens under 300
+pixels show the page at a glance (the break, its slices, the four knobs), the cheat sheet over it while a layer is held.
+
+## Sample editor (menu > SAMPLE EDITOR)
+
+Tabs FILES / PACK / EDIT (L1 / R1). Samples come from `ports/choppah/samples` and `roms/music` (WAV, MP3, FLAC).
+
+- FILES: A opens a sample, B goes up a folder.
+- EDIT: UP/DOWN picks a marker (start, 15 slice marks, end), LEFT/RIGHT moves it (hold R1 x10, L1 = 1 ms steps),
+  left stick slides it, right stick zooms. A plays the slice, X loops the break, Y snaps marks to the hits,
+  L2 / R2 undo / redo, SELECT the tools (reverse, mute, gain, grid, hits, tempo, x2, /2, one bar, level, fade,
+  name, pack quality), START puts the break into the pack, B goes back.
+- PACK: up to 16 breaks; L2 / R2 move one, Y hears it, X removes it, START sends the pack into CHOPPAH
+  (it restarts with your breaks, as an FM-1 does after a pack install).
+
+## Files
+
+`ports/choppah/data/`: `state.bin` (what CHOPPAH remembers), `state-0.5.bin` (0.5's, kept
+once), `recordings/`, `saves/` (`slotN.chsave`, `auto_*.chsave`), `r36.conf`,
+`mapping.conf` (written by the mapping pages; "LAYER BUTTON = ACTION" and "MIDI NOTE|CC CHANNEL NUMBER = ACTION"
+lines; delete it for the defaults). `log.txt` next to the binary. `pad.conf` (optional): `CHOPPAH_PAD=native|gc`,
+`CHOPPAH_PAD_DEBUG=1`, `CHOPPAH_INVERT_LY=1`, `CHOPPAH_DEADZONE=0.2`.

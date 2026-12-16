@@ -1,8 +1,9 @@
-CHOPPAH BOY 0.6 — native SDL2 / PortMaster application
+CHOPPAH BOY 0.6 (CHOPPAH for R36 / PortMaster)
 
-CHOPPAH BOY application and SDK integration: MPL-2.0 (see LICENSE).
-CHOPPAH SDK: MPL-2.0.
-SDL2: zlib licence.
+CHOPPAH and the CHOPPAH SDK: Laurens Profittlich - github.com/profikid/choppah-boy, choppah-sdk - MPL-2.0
+Interface, R36 / PortMaster port, adaptive layout, sample editor, saves: Kim Schultz - @kimschultz.jpg - kimschultz.com.br
+Bug reports: Instagram @kimschultz.jpg
 
-Original CHOPPAH product concept and breakbeat instrument design: Laurens Profittlich.
-PortMaster handheld port and original R36 adaptation: Kim Schultz — @kimschultz.jpg — kimschultz.com.br.
+Barlow Semi Condensed font: SIL Open Font License (LICENSE-Barlow-OFL.txt)
+dr_wav, dr_mp3, dr_flac: David Reid, public domain / MIT-0
+SDL2: zlib licence
