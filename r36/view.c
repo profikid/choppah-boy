@@ -723,12 +723,16 @@ static col_t hw_event_col(const rc_ev_t *e)
         return (e->a & 15u) % 3u == 0u ? COL_HI : (e->a & 15u) % 3u == 1u ? COL_AMB : COL_GRAY;
     return COL_DIM;
 }
+static float hw_pat_base(uint32_t p)
+{
+    /* The beta reserves one RC_BARS_MAX slot per pattern. Using recorded length
+     * here compresses the session and makes the camera disagree with playback. */
+    return (float)(p % NPAT) * (float)RC_BARS_MAX;
+}
 static float hw_focus_bar(void)
 {
-    uint32_t p, current = playing_now() ? set.pattern % NPAT : ed.pat % NPAT;
-    float pos = 0.f, local = 0.f;
-    for (p = 0; p < current; p++)
-        pos += pats.p[p].bars;
+    uint32_t current = playing_now() ? set.pattern % NPAT : ed.pat % NPAT;
+    float pos = hw_pat_base(current), local = 0.f;
     if (playing_now()) {
         int32_t tick = rc_tick(&vw_st);
         /* rc_tick/rp.t0 are the recorder's transport clock. Unlike bar/bar16, this
@@ -760,14 +764,10 @@ static float hw_window_start(uint32_t total, uint32_t window)
 }
 static void vw_highway(void)
 {
-    uint32_t total = 0u, p, k, window, shown = 0u;
+    uint32_t total = NPAT * RC_BARS_MAX, p, k, window, shown = 0u;
     float start;
     int horizon = L_H * 24 / 100, bottom = L_H * 94 / 100, cx = L_W / 2, topw = L_W * 18 / 100, botw = L_W * 94 / 100;
     char t[64];
-    for (p = 0; p < NPAT; p++)
-        total += pats.p[p].bars;
-    if (!total)
-        total = rc_break_bars();
     window = 128u >> ed.highway_zoom;
     if (window < 1u)
         window = 1u;
@@ -807,9 +807,7 @@ static void vw_highway(void)
     }
     for (p = 0; p < NPAT; p++) {
         const pat_t *q = &pats.p[p];
-        uint32_t po = 0u;
-        for (k = 0; k < p; k++)
-            po += pats.p[k].bars;
+        uint32_t po = (uint32_t)hw_pat_base(p);
         if (!q->n)
             continue;
         for (k = 0; k < q->n; k += rc_len(ed_at(p, k))) {
@@ -1006,16 +1004,12 @@ static void vw_knobs(void)
 
 static void vw_highway_panel(void)
 {
-    uint32_t total = 0u, p, k, window, shown = 0u;
+    uint32_t total = NPAT * RC_BARS_MAX, p, k, window, shown = 0u;
     float start;
     int x0 = UX(8), y0 = UY(516), w = L_W - UX(16), h = UY(144);
     int horizon = y0 + h * 24 / 100, bottom = y0 + h * 94 / 100, cx = x0 + w / 2;
     int topw = w * 18 / 100, botw = w * 94 / 100;
     char t[48];
-    for (p = 0; p < NPAT; p++)
-        total += pats.p[p].bars;
-    if (!total)
-        total = rc_break_bars();
     window = 128u >> ed.highway_zoom;
     if (window < 1u)
         window = 1u;
@@ -1052,9 +1046,7 @@ static void vw_highway_panel(void)
     }
     for (p = 0; p < NPAT; p++) {
         const pat_t *q = &pats.p[p];
-        uint32_t po = 0u;
-        for (k = 0; k < p; k++)
-            po += pats.p[k].bars;
+        uint32_t po = (uint32_t)hw_pat_base(p);
         if (!q->n)
             continue;
         for (k = 0; k < q->n; k += rc_len(ed_at(p, k))) {
