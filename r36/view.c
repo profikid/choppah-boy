@@ -723,26 +723,48 @@ static col_t hw_event_col(const rc_ev_t *e)
         return (e->a & 15u) % 3u == 0u ? COL_HI : (e->a & 15u) % 3u == 1u ? COL_AMB : COL_GRAY;
     return COL_DIM;
 }
+static float hw_focus_bar(void)
+{
+    uint32_t p, current = playing_now() ? set.pattern % NPAT : ed.pat % NPAT;
+    uint32_t current_bars = pats.p[current].bars ? pats.p[current].bars : rc_break_bars();
+    float pos = 0.f;
+    for (p = 0; p < current; p++)
+        pos += pats.p[p].bars;
+    if (playing_now()) {
+        int bar16 = vw_st.bar16 >= 0 ? vw_st.bar16 : (vw_st.step >= 0 ? vw_st.step % 16 : 0);
+        pos += (float)(vw_st.bar < current_bars ? vw_st.bar : 0u) +
+               ((float)bar16 + vw_st.phase) / 16.f;
+    } else {
+        pos += ed.bar + (float)ed.step / 16.f;
+    }
+    return pos;
+}
+static float hw_window_start(uint32_t total, uint32_t window)
+{
+    float start = hw_focus_bar() - (float)window * 0.35f;
+    float max_start = total > window ? (float)(total - window) : 9999.f;
+    if (start < 0.f)
+        start = 0.f;
+    if (start > max_start)
+        start = max_start;
+    return start;
+}
 static void vw_highway(void)
 {
-    uint32_t total = 0u, before = 0u, p, k, bars, window, start, shown = 0u;
+    uint32_t total = 0u, p, k, window, shown = 0u;
+    float start;
     int horizon = L_H * 24 / 100, bottom = L_H * 94 / 100, cx = L_W / 2, topw = L_W * 18 / 100, botw = L_W * 94 / 100;
     char t[64];
     for (p = 0; p < NPAT; p++)
         total += pats.p[p].bars;
     if (!total)
         total = rc_break_bars();
-    for (p = 0; p < (uint32_t)ed.pat && p < NPAT; p++)
-        before += pats.p[p].bars;
-    bars = pats.p[ed.pat % NPAT].bars ? pats.p[ed.pat % NPAT].bars : rc_break_bars();
     window = 128u >> ed.highway_zoom;
     if (window < 1u)
         window = 1u;
     if (window > total)
         window = total;
-    start = before > window / 2u ? before - window / 2u : 0u;
-    if (start + window > total)
-        start = total - window;
+    start = hw_window_start(total, window);
 
     fill(0, 0, L_W, L_H, COL_BG);
     text(1, FS(30), UX(18), UY(16), "HIGHWAY", COL_HI, 0);
@@ -758,8 +780,9 @@ static void vw_highway(void)
             SDL_SetRenderDrawColor(g_ren, COL_LINE.r, COL_LINE.g, COL_LINE.b, 255);
             SDL_RenderDrawLine(g_ren, x0, horizon, x1, bottom);
         }
-        for (k = 0; k <= window * 16u; k++) {
-            float f = (float)k / (float)(window * 16u), y = horizon + f * (bottom - horizon);
+        uint32_t first = (uint32_t)ceilf(start * 16.f), last = (uint32_t)ceilf((start + window) * 16.f);
+        for (k = first; k <= last; k++) {
+            float f = ((float)k / 16.f - start) / (float)window, y = horizon + f * (bottom - horizon);
             int left = cx - (int)(topw / 2.f + (botw - topw) * f / 2.f);
             int right = cx + (int)(topw / 2.f + (botw - topw) * f / 2.f);
             if (k % 16u == 0u) {
@@ -813,15 +836,13 @@ static void vw_highway(void)
         }
     }
     if (playing_now()) {
-        uint32_t bar = (uint32_t)(vw_st.step >= 0 ? vw_st.step / 16 : 0);
-        float f = ((float)bar - (float)start) / (float)window;
+        float f = (hw_focus_bar() - start) / (float)window;
         if (f >= 0.f && f <= 1.f)
             fill(cx - UX(2), horizon + (int)(f * (bottom - horizon)), UX(4), UY(9), COL_WHITE);
     }
     if (!shown)
         text(1, FS(22), cx, (horizon + bottom) / 2, "PLAY OR RECORD TO FILL THE ROAD", COL_GRAY, 1);
     text(0, FS(14), UX(18), L_H - UY(18), "SELECT: ZOOM   SEL + SELECT: WALK   EDIT: SESSION", COL_GRAY, 0);
-    (void)bars;
 }
 static void vw_edit(void)
 {
@@ -879,18 +900,33 @@ static void vw_edit(void)
 /* --------------------------------------------------------------------------------------------------- K1-K4 --- */
 static void vw_play_sticks(void)
 {
-    int y = UY(412), h = UY(92), r = UY(27), cy = y + UY(47), i;
-    const int cx[2] = {L_W / 3, L_W * 2 / 3};
+    int y = UY(412), h = UY(92), stick_w = UX(142), r = UY(27), cy = y + UY(47), i;
+    const int cx[2] = {stick_w / 4, stick_w * 3 / 4};
     const char *const title[2] = {"LEFT STICK", "RIGHT STICK"};
     const char *const axes[2] = {"K1 / K2", "K3 / K4"};
+    const char *const ST[4] = {"L STICK X", "L STICK Y", "R STICK X", "R STICK Y"};
     fill(0, y, L_W, h, mixc(COL_BG, COL_BLOCK, 0.5f));
     for (i = 0; i < 2; i++) {
         int si = i * 2, dx = (int)(stick_ui[si] * (r * 3 / 5)), dy = (int)(stick_ui[si + 1] * (r * 3 / 5));
-        text(1, FS(14), cx[i], y + UY(8), title[i], COL_DIM, 1);
+        text(1, FS(12), cx[i], y + UY(5), title[i], COL_DIM, 1);
         r_ring(cx[i], cy, r, UY(4) > 2 ? UY(4) : 2, COL_HI);
         fill_disc(cx[i] + dx, cy - dy, UY(11),
                   fabsf(stick_ui[si]) + fabsf(stick_ui[si + 1]) > 0.02f ? COL_HI : COL_WHITE);
-        text(1, FS(14), cx[i], y + h - UY(8) - font_of(1, FS(14))->h, axes[i], COL_GRAY, 1);
+        text(1, FS(12), cx[i], y + h - UY(6) - font_of(1, FS(12))->h, axes[i], COL_GRAY, 1);
+    }
+    for (i = 0; i < 4; i++) {
+        int x0 = stick_w + i * (L_W - stick_w) / 4 + UX(2), cw = (L_W - stick_w) / 4 - UX(4), st;
+        char t[24];
+        const char *name = foot_knob((uint32_t)i, t);
+        st = foot_knob_state((uint32_t)i, t, 0);
+        fill(x0, y, cw, h, mixc(COL_BG, COL_BLOCK, 0.5f));
+        text(1, FS(12), x0 + UX(8), y + UY(7), (const char *[]){"K1", "K2", "K3", "K4"}[i], COL_DIM, 0);
+        text_fit(1, FS(12), x0 + UX(31), y + UY(7), cw - UX(38), name && name[0] ? name : "-",
+                 st == FOOT_ACTIVE ? COL_HI : COL_DIM, 0);
+        text_fit(1, FS(11), x0 + cw - UX(8), y + UY(7), cw - UX(38),
+                 layer_now() == LY_SELECT && i < 2 && map_stick_master ? "L STICK: VOLUME" : ST[i], COL_HI, 2);
+        text(1, FS(25), x0 + UX(8), y + UY(35), t[0] ? t : "-",
+             st == FOOT_ACTIVE ? COL_WHITE : st == FOOT_BYPASS ? COL_GRAY : COL_DIM, 0);
     }
 }
 static void vw_knobs(void)
@@ -951,7 +987,8 @@ static void vw_knobs(void)
 
 static void vw_highway_panel(void)
 {
-    uint32_t total = 0u, before = 0u, p, k, window, start, shown = 0u;
+    uint32_t total = 0u, p, k, window, shown = 0u;
+    float start;
     int x0 = UX(8), y0 = UY(516), w = L_W - UX(16), h = UY(144);
     int horizon = y0 + h * 24 / 100, bottom = y0 + h * 94 / 100, cx = x0 + w / 2;
     int topw = w * 18 / 100, botw = w * 94 / 100;
@@ -960,16 +997,12 @@ static void vw_highway_panel(void)
         total += pats.p[p].bars;
     if (!total)
         total = rc_break_bars();
-    for (p = 0; p < (uint32_t)ed.pat && p < NPAT; p++)
-        before += pats.p[p].bars;
     window = 128u >> ed.highway_zoom;
     if (window < 1u)
         window = 1u;
     if (window > total)
         window = total;
-    start = before > window / 2u ? before - window / 2u : 0u;
-    if (start + window > total)
-        start = total - window;
+    start = hw_window_start(total, window);
 
     fill(x0, y0, w, h, COL_BG);
     text(1, FS(16), x0 + UX(8), y0 + UY(5), "HIGHWAY", COL_HI, 0);
@@ -983,8 +1016,9 @@ static void vw_highway_panel(void)
             SDL_SetRenderDrawColor(g_ren, COL_LINE.r, COL_LINE.g, COL_LINE.b, 255);
             SDL_RenderDrawLine(g_ren, xa, horizon, xb, bottom);
         }
-        for (k = 0; k <= window * 16u; k++) {
-            float f = (float)k / (float)(window * 16u), yy = horizon + f * (bottom - horizon);
+        uint32_t first = (uint32_t)ceilf(start * 16.f), last = (uint32_t)ceilf((start + window) * 16.f);
+        for (k = first; k <= last; k++) {
+            float f = ((float)k / 16.f - start) / (float)window, yy = horizon + f * (bottom - horizon);
             int left = cx - (int)(topw / 2.f + (botw - topw) * f / 2.f);
             int right = cx + (int)(topw / 2.f + (botw - topw) * f / 2.f);
             if (k % 16u == 0u)
@@ -1028,8 +1062,7 @@ static void vw_highway_panel(void)
         }
     }
     if (playing_now()) {
-        uint32_t bar = (uint32_t)(vw_st.step >= 0 ? vw_st.step / 16 : 0);
-        float f = ((float)bar - (float)start) / (float)window;
+        float f = (hw_focus_bar() - start) / (float)window;
         if (f >= 0.f && f <= 1.f)
             fill(cx - 1, horizon + (int)(f * (bottom - horizon)), 2, 5, COL_WHITE);
     }
@@ -1279,7 +1312,7 @@ static uint32_t draw_sig(void)                   /* what the picture depends on:
     uint32_t h = 2166136261u, i;
     char t[24];
 #define MIX(v) (h = (h ^ (uint32_t)(v)) * 16777619u)
-    MIX(vw_st.step); MIX(vw_st.slice); MIX(vw_st.pads); MIX(vw_st.key); MIX(playing_now());
+    MIX(vw_st.step); MIX(vw_st.bar); MIX(vw_st.bar16); MIX((int)(vw_st.phase * 1000.f)); MIX(vw_st.slice); MIX(vw_st.pads); MIX(vw_st.key); MIX(playing_now());
     MIX(ui.page); MIX(ui.shown); MIX(ui.key_layer); MIX(ui.fx_focus); MIX(ui.fx_chain); MIX(ui.mpage); MIX(ui.gpage);
     MIX(ui.seq_lane); MIX(ui.rt_row); MIX(ui.rec); MIX(set.brk); MIX(set.pattern); MIX(set.tempo_x10);
     MIX(pfx_on()); MIX(held_keys); MIX(held_btn); MIX(p_dirty); MIX(master); MIX(ui_mode);
