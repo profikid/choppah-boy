@@ -1234,7 +1234,10 @@ static void hw_draw(int panel)
         }
     }
     {
-        float grid_step = window > 32.f ? 8.f : window > 8.f ? 1.f : window > 1.5f ? .25f : .0625f;
+        /* The full-screen FM-1 overview still has one-bar ground bands.
+         * The previous 8-bar step left a bare spreadsheet-like grid on the
+         * 720x720 handheld; reserve the 1/16-bar grid for close zoom only. */
+        float grid_step = window > 32.f ? 1.f : window > 8.f ? 1.f : window > 1.5f ? .25f : .0625f;
         int32_t first = (int32_t)floorf(start / grid_step) - 1;
         int32_t last = (int32_t)ceilf((start + window) / grid_step);
         int32_t gg;
@@ -1249,7 +1252,7 @@ static void hw_draw(int panel)
             left = (int)hw_event_x(0, (float)cx, lane_width, u, depth);
             right = (int)hw_event_x(16, (float)cx, lane_width, u, depth);
             fill(left, (int)yy, right - left, panel ? 1 : UY(2) > 1 ? UY(2) : 2,
-                 gg % 4 == 0 ? COL_DIM : COL_LINE);
+                 gg % 4 == 0 ? COL_WHITE : COL_GRAY);
         }
     }
 
