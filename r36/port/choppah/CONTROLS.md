@@ -18,6 +18,10 @@ The cheat sheet at the bottom of the screen always shows what each button does i
 
 ## PLAY (nothing held)
 
+The **PLAY** panel shows the two live stick circles above the compact button footer; the panel under the sticks is the
+HIGHWAY session road. Their dots follow the sticks and spring back to centre on release.
+
+
 | Button | |
 |---|---|
 | D-pad LEFT UP RIGHT DOWN | slices 1-4 |

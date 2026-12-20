@@ -949,6 +949,94 @@ static void vw_knobs(void)
     }
 }
 
+static void vw_highway_panel(void)
+{
+    uint32_t total = 0u, before = 0u, p, k, window, start, shown = 0u;
+    int x0 = UX(8), y0 = UY(516), w = L_W - UX(16), h = UY(144);
+    int horizon = y0 + h * 24 / 100, bottom = y0 + h * 94 / 100, cx = x0 + w / 2;
+    int topw = w * 18 / 100, botw = w * 94 / 100;
+    char t[48];
+    for (p = 0; p < NPAT; p++)
+        total += pats.p[p].bars;
+    if (!total)
+        total = rc_break_bars();
+    for (p = 0; p < (uint32_t)ed.pat && p < NPAT; p++)
+        before += pats.p[p].bars;
+    window = 128u >> ed.highway_zoom;
+    if (window < 1u)
+        window = 1u;
+    if (window > total)
+        window = total;
+    start = before > window / 2u ? before - window / 2u : 0u;
+    if (start + window > total)
+        start = total - window;
+
+    fill(x0, y0, w, h, COL_BG);
+    text(1, FS(16), x0 + UX(8), y0 + UY(5), "HIGHWAY", COL_HI, 0);
+    snprintf(t, sizeof t, "%u BARS", (unsigned)window);
+    text(1, FS(12), x0 + w - UX(8), y0 + UY(8), t, COL_GRAY, 2);
+    {
+        int lane;
+        for (lane = 0; lane <= 16; lane++) {
+            int xa = cx + (int)(((float)lane - 8.f) * topw / 8.f);
+            int xb = cx + (int)(((float)lane - 8.f) * botw / 8.f);
+            SDL_SetRenderDrawColor(g_ren, COL_LINE.r, COL_LINE.g, COL_LINE.b, 255);
+            SDL_RenderDrawLine(g_ren, xa, horizon, xb, bottom);
+        }
+        for (k = 0; k <= window * 16u; k++) {
+            float f = (float)k / (float)(window * 16u), yy = horizon + f * (bottom - horizon);
+            int left = cx - (int)(topw / 2.f + (botw - topw) * f / 2.f);
+            int right = cx + (int)(topw / 2.f + (botw - topw) * f / 2.f);
+            if (k % 16u == 0u)
+                fill(left, (int)yy, right - left, 1, COL_DIM);
+            else if (k % 4u == 0u)
+                fill(left, (int)yy, right - left, 1, COL_LINE);
+        }
+    }
+    for (p = 0; p < NPAT; p++) {
+        const pat_t *q = &pats.p[p];
+        uint32_t po = 0u;
+        for (k = 0; k < p; k++)
+            po += pats.p[k].bars;
+        if (!q->n)
+            continue;
+        for (k = 0; k < q->n; k += rc_len(ed_at(p, k))) {
+            const rc_ev_t *e = ed_at(p, k);
+            float at, to, f, ft, yy, yy2, width;
+            int lane, xx, up;
+            if (e->op != RC_KEY_DN && e->op != RC_PAD_DN && e->op != RC_PFX && e->op < RC_SET8)
+                continue;
+            at = ((float)po + (float)e->t / (float)ED_BAR_T) - (float)start;
+            up = ed_up(p, k);
+            to = up >= 0 ? ((float)po + (float)ed_at(p, (uint32_t)up)->t / (float)ED_BAR_T) - (float)start
+                         : at + 1.f / 16.f;
+            if (to < 0.f || at > (float)window)
+                continue;
+            f = at / (float)window;
+            ft = to / (float)window;
+            if (f < 0.f)
+                f = 0.f;
+            if (ft > 1.f)
+                ft = 1.f;
+            yy = horizon + f * (bottom - horizon);
+            yy2 = horizon + ft * (bottom - horizon);
+            lane = e->op == RC_PAD_DN || e->op == RC_PFX ? 16 : e->a & 15u;
+            width = (botw * .88f) / 16.f;
+            xx = cx + (int)(((float)lane - 7.5f) * (topw / 2.f + (botw - topw) * f / 2.f) / 8.f);
+            fill(xx - (int)(width / 2.f), (int)yy, (int)width, (int)(yy2 - yy + 2), hw_event_col(e));
+            shown++;
+        }
+    }
+    if (playing_now()) {
+        uint32_t bar = (uint32_t)(vw_st.step >= 0 ? vw_st.step / 16 : 0);
+        float f = ((float)bar - (float)start) / (float)window;
+        if (f >= 0.f && f <= 1.f)
+            fill(cx - 1, horizon + (int)(f * (bottom - horizon)), 2, 5, COL_WHITE);
+    }
+    if (!shown)
+        text(1, FS(13), cx, (horizon + bottom) / 2, "PLAY OR RECORD TO FILL THE ROAD", COL_GRAY, 1);
+}
+
 /* ---------------------------------------------------------------------------------------------- the cheat sheet --- */
 typedef struct {
     int g[4], ng;
@@ -1006,6 +1094,8 @@ static void vw_cheat(void)
     char t[48];
     compact = ly == LY_PLAY;
     cols = compact ? 5 : 4;
+    if (compact)
+        y0 = UY(668);
     if (pref_layout == 1 && ly == LY_PLAY)   /* the cheat sheet off: the page gets its room (held layers still show) */
         return;
     memset(it, 0, sizeof it);
@@ -1264,6 +1354,8 @@ static int draw_frame(void)                      /* drawn (to present) or not: n
                 case VP_EDIT: vw_edit(); break;
                 }
                 vw_knobs();
+                if (ui.page == PG_HOME && layer_now() == LY_PLAY)
+                    vw_highway_panel();
                 vw_cheat();
             }
         }
