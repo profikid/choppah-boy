@@ -1219,31 +1219,35 @@ static void hw_draw(int panel)
     text(1, panel ? FS(12) : FS(18), panel ? x0 + w - UX(8) : L_W - UX(18),
          panel ? y0 + UY(8) : UY(24), t, COL_GRAY, 2);
 
-    /* Perspective lane lines.  At 128 bars depth is zero; at 32/16 the
-     * horizon narrows exactly as the reference does. */
-    for (lane = 0; lane <= 16; lane++) {
-        int xa = (int)hw_event_x(lane, (float)cx, lane_width, 1.f, depth);
-        int xb = (int)hw_event_x(lane, (float)cx, lane_width, 0.f, depth);
-        SDL_SetRenderDrawColor(g_ren, COL_LINE.r, COL_LINE.g, COL_LINE.b, 255);
-        SDL_RenderDrawLine(g_ren, xa, top, xb, bottom);
+    /* FM-1 does not draw a 1/16-bar grid at every zoom.  At the full
+     * 128-bar view it uses an 8-bar step; drawing the fine grid here turns
+     * the road into a solid striped rectangle on the R36 display. */
+    {
+        int lane_step = window < 1.5f ? 16 : view_k > .5f ? 4 : 2;
+        for (lane = 0; lane <= 16; lane += lane_step) {
+            int xa = (int)hw_event_x(lane, (float)cx, lane_width, 1.f, depth);
+            int xb = (int)hw_event_x(lane, (float)cx, lane_width, 0.f, depth);
+            SDL_SetRenderDrawColor(g_ren, COL_LINE.r, COL_LINE.g, COL_LINE.b, 255);
+            SDL_RenderDrawLine(g_ren, xa, top, xb, bottom);
+        }
     }
     {
-        int32_t first = (int32_t)floorf(start * 16.f) - 1;
-        int32_t last = (int32_t)ceilf((start + window) * 16.f);
-        int32_t kk;
-        for (kk = first; kk <= last; kk++) {
-            float u = ((float)kk / 16.f - start) / window;
+        float grid_step = window > 32.f ? 8.f : window > 8.f ? 1.f : window > 1.5f ? .25f : .0625f;
+        int32_t first = (int32_t)floorf(start / grid_step) - 1;
+        int32_t last = (int32_t)ceilf((start + window) / grid_step);
+        int32_t gg;
+        for (gg = first; gg <= last; gg++) {
+            float bar = (float)gg * grid_step;
+            float u = (bar - start) / window;
             float yy;
             int left, right;
-            if (u < -.08f || u > 1.f)
+            if (u < 0.f || u > 1.f)
                 continue;
             yy = hw_view_y(u, (float)top, (float)bottom, depth);
             left = (int)hw_event_x(0, (float)cx, lane_width, u, depth);
             right = (int)hw_event_x(16, (float)cx, lane_width, u, depth);
-            if (kk % 16 == 0)
-                fill(left, (int)yy, right - left, panel ? 1 : UY(2) > 1 ? UY(2) : 2, COL_DIM);
-            else if (kk % 4 == 0)
-                fill(left, (int)yy, right - left, 1, COL_LINE);
+            fill(left, (int)yy, right - left, panel ? 1 : UY(2) > 1 ? UY(2) : 2,
+                 gg % 4 == 0 ? COL_DIM : COL_LINE);
         }
     }
 
