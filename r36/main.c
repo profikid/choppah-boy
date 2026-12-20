@@ -25,7 +25,7 @@
 #include <string.h>
 #include <time.h>
 
-#define R36_VERSION "0.7"
+#define R36_VERSION "0.8"
 
 /* ------------------------------------------------------------------------------------------------- shared --- */
 static char g_dir[1024];                 /* data: state, saves, samples' work (CHOPPAH_DATA, else ./data) */

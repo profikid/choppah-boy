@@ -1,4 +1,4 @@
-# CHOPPAH BOY 0.7
+# CHOPPAH BOY 0.8
 
 A live breakbeat instrument for Linux handhelds (PortMaster) and the desktop: a break cut into 16 slices you play from
 the gamepad, effect pads, a six-slot FX chain, the split, patterns with a recorder and a session editor, a sample editor
