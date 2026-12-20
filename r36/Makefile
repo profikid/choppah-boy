@@ -1,6 +1,6 @@
 # CHOPPAH BOY: native SDL2 / PortMaster application. Engine and DSP come only from CHOPPAH SDK.
 # No external firmware sources, simulator, generated headers or compatibility API.
-VERSION := 0.7
+VERSION := 0.8
 ROOT := ..
 SDK := $(ROOT)/sdk
 CROSS ?= $(ROOT)/../decks4all/cross
