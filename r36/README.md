@@ -1,4 +1,4 @@
-# CHOPPAH BOY 0.6
+# CHOPPAH BOY 0.7
 
 **CHOPPAH on your handheld.** Laurens Profittlich's live breakbeat instrument on Linux handhelds (PortMaster)
 and on the desktop, with Kim Schultz's interface, as a native program over the CHOPPAH SDK. Made on the R36 Ultra (720x720); it adapts to
@@ -62,7 +62,9 @@ To use your own breaks, put WAV, MP3 or FLAC files in `ports/choppah/samples/` (
 - **A handheld screen for every page:** HOME, FX, MIXER, TAP, ARP, SEQ, EDIT, GLOBAL, each drawn for a big
   screen.
 - **Button cheat sheet** at the bottom of the screen. It always shows what each button does in the layer you are
-  holding, and changes the moment you hold one. Choose ALWAYS or only while a layer is held.
+  holding, and changes the moment you hold one. On PLAY, the panel above it has two live analog-stick circles and the
+  panel below those is the HIGHWAY session road. The bottom sheet stays compact and button-only. Choose ALWAYS or only
+  while a layer is held.
 - **Full control from the gamepad:** every CHOPPAH key, button and knob is reachable through the layers below. Nothing
   needs a touch screen, keyboard or mouse.
 - **Layers:** hold R1, hold L1, hold both, hold SELECT, hold START. Quick presses of START and SELECT have their
@@ -157,7 +159,7 @@ turns right now; the cheat sheet sits under them.
 | **TAP** | tap tempo and the tempo as it is. |
 | **ARP** | the 11 black keys, each an effect you hold (or latch with SEL), and every knob bank of the one shown. |
 | **SEQ** | steps 1-16 and 17-32 with each step's slice and dots for pads, layer and moves, plus the KICK / SNARE / HAT lanes. Footer: recording, playing, next pattern. |
-| **EDIT** | the session editor: session > pattern > bar > event, 16 cells a level, the bar's lanes with each thing played; REC's settings. |
+| **EDIT** | the session editor: session > pattern > bar > event, 16 cells a level, the bar's lanes with each thing played; REC's settings. Hold **L2 + UP** (SEL + EDIT) on SESSION to open **HIGHWAY**, a full-screen perspective road of the recorded session. SELECT zooms the road; SEL + SELECT walks its window; EDIT returns to SESSION. |
 | **GLOBAL** | MIDI (follow a clock, the channel heard), PITCH, SYSTEM, all at once. |
 
 ![SEQ](docs/seq.png) ![GLOBAL](docs/global.png)
@@ -246,7 +248,7 @@ The controller is read straight from Linux's raw MIDI devices (`/dev/snd/midiC*D
   kept.
 - **LOAD** lists the slots and the autosaves; loading asks first.
 - **Quitting keeps where you were:** the next start carries on from the same state.
-- **0.5's saves open in 0.6, and 0.6's in 0.5.** Before 0.6 first writes over a session of 0.5's it keeps a copy,
+- **0.5's saves open in 0.7, and 0.7's in 0.5.** Before 0.7 first writes over a session of 0.5's it keeps a copy,
   `data/state-0.5.bin`. A session that can't be read is put aside (`state.bin.unreadable`), never written over.
 
 ## Screen sizes

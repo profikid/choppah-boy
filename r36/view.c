@@ -63,8 +63,11 @@ static int r_glyph(int x, int y, int g, int h, int on)
         return h;
     }
     if (g == G_LS || g == G_RS) {
+        int si = g == G_LS ? 0 : 2, travel = h / 2 - h / 5;
+        int dx = (int)(stick_ui[si] * travel), dy = (int)(stick_ui[si + 1] * travel);
         r_ring(x + h / 2, y + h / 2, h / 2, h / 7 > 1 ? h / 7 : 1, bg);
-        fill_disc(x + h / 2, y + h / 2, h / 5, on ? COL_HI : COL_WHITE);
+        fill_disc(x + h / 2 + dx, y + h / 2 - dy, h / 5,
+                  fabsf(stick_ui[si]) + fabsf(stick_ui[si + 1]) > 0.02f ? COL_HI : COL_WHITE);
         return h;
     }
     {
@@ -712,6 +715,154 @@ static void vw_ed_event(void)
     text(0, FS(15), x0 + w, y + UY(38), t, COL_GRAY, 2);
     text(0, FS(15), x0, y + UY(38), ed_ev_ok() ? "SELECT: THE NEXT ONE   SEL + K4: DELETE, COPY" : "K1: A HIT HERE", COL_GRAY, 0);
 }
+static col_t hw_event_col(const rc_ev_t *e)
+{
+    if (e->op == RC_PAD_DN || e->op == RC_PFX)
+        return COL_AMB;
+    if (e->op == RC_KEY_DN)
+        return (e->a & 15u) % 3u == 0u ? COL_HI : (e->a & 15u) % 3u == 1u ? COL_AMB : COL_GRAY;
+    return COL_DIM;
+}
+static float hw_focus_bar(void)
+{
+    uint32_t p, current = playing_now() ? set.pattern % NPAT : ed.pat % NPAT;
+    float pos = 0.f, local = 0.f;
+    for (p = 0; p < current; p++)
+        pos += pats.p[p].bars;
+    if (playing_now()) {
+        int32_t tick = rc_tick(&vw_st);
+        /* rc_tick/rp.t0 are the recorder's transport clock. Unlike bar/bar16, this
+         * remains monotonic when the engine loops or the recorder advances patterns. */
+        if (rp.run && tick >= (int32_t)rp.t0)
+            local = ((float)(tick - (int32_t)rp.t0) / (float)RC_TPS) / 16.f;
+        else if (vw_st.steps)
+            local = ((float)(vw_st.steps - 1u) + vw_st.phase) / 16.f;
+        pos += local;
+    } else {
+        pos += ed.bar + (float)ed.step / 16.f;
+    }
+    return pos;
+}
+static float hw_window_start(uint32_t total, uint32_t window)
+{
+    /* Beta keeps the current beat near the player's end of the road. The future
+     * therefore enters at the horizon and travels down toward the playhead. */
+    float extent = total > 128u ? (float)total : 128.f;
+    float k = brk_log2f_c((float)window);
+    float view_k = brk_clampf((7.f - k) * (1.f / 4.4f), 0.f, 1.f);
+    float start = hw_focus_bar() - (float)window * 0.09f;
+    float max_start = extent - (float)window * (1.f - 0.91f * view_k);
+    if (start < 0.f)
+        start = 0.f;
+    if (start > max_start)
+        start = max_start;
+    return start;
+}
+static void vw_highway(void)
+{
+    uint32_t total = 0u, p, k, window, shown = 0u;
+    float start;
+    int horizon = L_H * 24 / 100, bottom = L_H * 94 / 100, cx = L_W / 2, topw = L_W * 18 / 100, botw = L_W * 94 / 100;
+    char t[64];
+    for (p = 0; p < NPAT; p++)
+        total += pats.p[p].bars;
+    if (!total)
+        total = rc_break_bars();
+    window = 128u >> ed.highway_zoom;
+    if (window < 1u)
+        window = 1u;
+    start = hw_window_start(total, window);
+
+    fill(0, 0, L_W, L_H, COL_BG);
+    text(1, FS(30), UX(18), UY(16), "HIGHWAY", COL_HI, 0);
+    snprintf(t, sizeof t, "%u BARS", (unsigned)window);
+    text(1, FS(18), L_W - UX(18), UY(24), t, COL_GRAY, 2);
+    text(0, FS(14), UX(18), UY(48), "THE SESSION AS A ROAD", COL_DIM, 0);
+    {
+        int lane;
+        for (lane = 0; lane <= 16; lane++) {
+            float top_x = cx + ((float)lane - 8.f) * topw / 8.f;
+            float bot_x = cx + ((float)lane - 8.f) * botw / 8.f;
+            int x0 = (int)top_x, x1 = (int)bot_x;
+            SDL_SetRenderDrawColor(g_ren, COL_LINE.r, COL_LINE.g, COL_LINE.b, 255);
+            SDL_RenderDrawLine(g_ren, x0, horizon, x1, bottom);
+        }
+        uint32_t first = (uint32_t)ceilf(start * 16.f), last = (uint32_t)ceilf((start + window) * 16.f);
+        for (k = first; k <= last; k++) {
+            float f = 1.f - ((float)k / 16.f - start) / (float)window, y;
+            int left, right;
+            if (f < 0.f)
+                f = 0.f;
+            if (f > 1.f)
+                f = 1.f;
+            y = horizon + f * (bottom - horizon);
+            left = cx - (int)(topw / 2.f + (botw - topw) * f / 2.f);
+            right = cx + (int)(topw / 2.f + (botw - topw) * f / 2.f);
+            if (k % 16u == 0u) {
+                fill(left, (int)y, right - left, UY(2) > 1 ? UY(2) : 2, COL_DIM);
+            } else if (k % 4u == 0u) {
+                fill(left, (int)y, right - left, 1, COL_LINE);
+            }
+        }
+    }
+    for (p = 0; p < NPAT; p++) {
+        const pat_t *q = &pats.p[p];
+        uint32_t po = 0u;
+        for (k = 0; k < p; k++)
+            po += pats.p[k].bars;
+        if (!q->n)
+            continue;
+        for (k = 0; k < q->n; k += rc_len(ed_at(p, k))) {
+            const rc_ev_t *e = ed_at(p, k);
+            float at, to, f, ft, y, y2, width, ytop, ybottom;
+            int lane, x, x2, up;
+            col_t c;
+            if (e->op != RC_KEY_DN && e->op != RC_PAD_DN && e->op != RC_PFX && e->op < RC_SET8)
+                continue;
+            at = ((float)po + (float)e->t / (float)ED_BAR_T) - (float)start;
+            up = ed_up(p, k);
+            to = up >= 0 ? ((float)po + (float)ed_at(p, (uint32_t)up)->t / (float)ED_BAR_T) - (float)start
+                         : at + 1.f / 16.f;
+            if (to < 0.f || at > (float)window)
+                continue;
+            f = 1.f - at / (float)window;
+            ft = 1.f - to / (float)window;
+            if (f < 0.f)
+                f = 0.f;
+            if (f > 1.f)
+                f = 1.f;
+            if (ft < 0.f)
+                ft = 0.f;
+            if (ft > 1.f)
+                ft = 1.f;
+            y = horizon + f * (bottom - horizon);
+            y2 = horizon + ft * (bottom - horizon);
+            lane = e->op == RC_PAD_DN || e->op == RC_PFX ? 16 : e->a & 15u;
+            width = ((float)topw + (float)(botw - topw) * f) * .88f / 16.f;
+            x = cx + (int)(((float)lane - 7.5f) * (topw / 2.f + (botw - topw) * f / 2.f) / 8.f);
+            x2 = cx + (int)(((float)lane - 7.5f) * (topw / 2.f + (botw - topw) * ft / 2.f) / 8.f);
+            c = hw_event_col(e);
+            ytop = y < y2 ? y : y2;
+            ybottom = y > y2 ? y : y2;
+            fill(x - (int)(width / 2.f), (int)ytop, (int)width, (int)(ybottom - ytop + UY(5)), c);
+            if (e->op == RC_KEY_DN) {
+                snprintf(t, sizeof t, "%u", (unsigned)(e->a & 15u) + 1u);
+                text(1, FS(13), x, (int)y + UY(3), t, COL_BG, 1);
+            }
+            if (e->op == RC_PAD_DN || e->op == RC_PFX)
+                text_fit(1, FS(12), x2, (int)y + UY(3), (int)width, e->op == RC_PFX ? "FX" : "PAD", COL_BG, 1);
+            shown++;
+        }
+    }
+    if (playing_now()) {
+        float f = 1.f - (hw_focus_bar() - start) / (float)window;
+        if (f >= 0.f && f <= 1.f)
+            fill(cx - UX(2), horizon + (int)(f * (bottom - horizon)), UX(4), UY(9), COL_WHITE);
+    }
+    if (!shown)
+        text(1, FS(22), cx, (horizon + bottom) / 2, "PLAY OR RECORD TO FILL THE ROAD", COL_GRAY, 1);
+    text(0, FS(14), UX(18), L_H - UY(18), "SELECT: ZOOM   SEL + SELECT: WALK   EDIT: SESSION", COL_GRAY, 0);
+}
 static void vw_edit(void)
 {
     int x0 = UX(8), w = L_W - UX(16), y = UY(140), cw = (w - UX(6) * 7) / 8, ch = UY(56), i;
@@ -766,12 +917,47 @@ static void vw_edit(void)
 }
 
 /* --------------------------------------------------------------------------------------------------- K1-K4 --- */
+static void vw_play_sticks(void)
+{
+    int y = UY(412), h = UY(92), stick_w = UX(142), r = UY(27), cy = y + UY(47), i;
+    const int cx[2] = {stick_w / 4, stick_w * 3 / 4};
+    const char *const title[2] = {"LEFT STICK", "RIGHT STICK"};
+    const char *const axes[2] = {"K1 / K2", "K3 / K4"};
+    const char *const ST[4] = {"L STICK X", "L STICK Y", "R STICK X", "R STICK Y"};
+    fill(0, y, L_W, h, mixc(COL_BG, COL_BLOCK, 0.5f));
+    for (i = 0; i < 2; i++) {
+        int si = i * 2, dx = (int)(stick_ui[si] * (r * 3 / 5)), dy = (int)(stick_ui[si + 1] * (r * 3 / 5));
+        text(1, FS(12), cx[i], y + UY(5), title[i], COL_DIM, 1);
+        r_ring(cx[i], cy, r, UY(4) > 2 ? UY(4) : 2, COL_HI);
+        fill_disc(cx[i] + dx, cy - dy, UY(11),
+                  fabsf(stick_ui[si]) + fabsf(stick_ui[si + 1]) > 0.02f ? COL_HI : COL_WHITE);
+        text(1, FS(12), cx[i], y + h - UY(6) - font_of(1, FS(12))->h, axes[i], COL_GRAY, 1);
+    }
+    for (i = 0; i < 4; i++) {
+        int x0 = stick_w + i * (L_W - stick_w) / 4 + UX(2), cw = (L_W - stick_w) / 4 - UX(4), st;
+        char t[24];
+        const char *name = foot_knob((uint32_t)i, t);
+        st = foot_knob_state((uint32_t)i, t, 0);
+        fill(x0, y, cw, h, mixc(COL_BG, COL_BLOCK, 0.5f));
+        text(1, FS(12), x0 + UX(8), y + UY(7), (const char *[]){"K1", "K2", "K3", "K4"}[i], COL_DIM, 0);
+        text_fit(1, FS(12), x0 + UX(31), y + UY(7), cw - UX(38), name && name[0] ? name : "-",
+                 st == FOOT_ACTIVE ? COL_HI : COL_DIM, 0);
+        text_fit(1, FS(11), x0 + cw - UX(8), y + UY(7), cw - UX(38),
+                 layer_now() == LY_SELECT && i < 2 && map_stick_master ? "L STICK: VOLUME" : ST[i], COL_HI, 2);
+        text(1, FS(25), x0 + UX(8), y + UY(35), t[0] ? t : "-",
+             st == FOOT_ACTIVE ? COL_WHITE : st == FOOT_BYPASS ? COL_GRAY : COL_DIM, 0);
+    }
+}
 static void vw_knobs(void)
 {
     static const char *const ST[4] = {"L STICK X", "L STICK Y", "R STICK X", "R STICK Y"};
     int y = UY(412), h = UY(92), i;
     float w = L_W / 4.f;
     char t[24], ctx[32] = "";
+    if (layer_now() == LY_PLAY) {          /* PLAY's panel is the two sticks; buttons stay in the compact footer */
+        vw_play_sticks();
+        return;
+    }
     if (ui.shown >= 100)                 /* a white key held: its loop, or (FX) its slice's effect */
         snprintf(ctx, sizeof ctx, "SLICE %d %s", ui.shown - 99, ui.key_layer ? "EFFECT" : "LOOP");
     else if (ui.shown >= 0)
@@ -816,6 +1002,101 @@ static void vw_knobs(void)
         fill((L_W - tw) / 2, y - UY(9), tw, UY(18), COL_HI);
         text(1, FS(15), L_W / 2, y - UY(9) + (UY(18) - font_of(1, FS(15))->h) / 2, ctx, COL_BG, 1);
     }
+}
+
+static void vw_highway_panel(void)
+{
+    uint32_t total = 0u, p, k, window, shown = 0u;
+    float start;
+    int x0 = UX(8), y0 = UY(516), w = L_W - UX(16), h = UY(144);
+    int horizon = y0 + h * 24 / 100, bottom = y0 + h * 94 / 100, cx = x0 + w / 2;
+    int topw = w * 18 / 100, botw = w * 94 / 100;
+    char t[48];
+    for (p = 0; p < NPAT; p++)
+        total += pats.p[p].bars;
+    if (!total)
+        total = rc_break_bars();
+    window = 128u >> ed.highway_zoom;
+    if (window < 1u)
+        window = 1u;
+    start = hw_window_start(total, window);
+
+    fill(x0, y0, w, h, COL_BG);
+    text(1, FS(16), x0 + UX(8), y0 + UY(5), "HIGHWAY", COL_HI, 0);
+    snprintf(t, sizeof t, "%u BARS", (unsigned)window);
+    text(1, FS(12), x0 + w - UX(8), y0 + UY(8), t, COL_GRAY, 2);
+    {
+        int lane;
+        for (lane = 0; lane <= 16; lane++) {
+            int xa = cx + (int)(((float)lane - 8.f) * topw / 8.f);
+            int xb = cx + (int)(((float)lane - 8.f) * botw / 8.f);
+            SDL_SetRenderDrawColor(g_ren, COL_LINE.r, COL_LINE.g, COL_LINE.b, 255);
+            SDL_RenderDrawLine(g_ren, xa, horizon, xb, bottom);
+        }
+        uint32_t first = (uint32_t)ceilf(start * 16.f), last = (uint32_t)ceilf((start + window) * 16.f);
+        for (k = first; k <= last; k++) {
+            float f = 1.f - ((float)k / 16.f - start) / (float)window, yy;
+            int left, right;
+            if (f < 0.f)
+                f = 0.f;
+            if (f > 1.f)
+                f = 1.f;
+            yy = horizon + f * (bottom - horizon);
+            left = cx - (int)(topw / 2.f + (botw - topw) * f / 2.f);
+            right = cx + (int)(topw / 2.f + (botw - topw) * f / 2.f);
+            if (k % 16u == 0u)
+                fill(left, (int)yy, right - left, 1, COL_DIM);
+            else if (k % 4u == 0u)
+                fill(left, (int)yy, right - left, 1, COL_LINE);
+        }
+    }
+    for (p = 0; p < NPAT; p++) {
+        const pat_t *q = &pats.p[p];
+        uint32_t po = 0u;
+        for (k = 0; k < p; k++)
+            po += pats.p[k].bars;
+        if (!q->n)
+            continue;
+        for (k = 0; k < q->n; k += rc_len(ed_at(p, k))) {
+            const rc_ev_t *e = ed_at(p, k);
+            float at, to, f, ft, yy, yy2, width, ytop, ybottom;
+            int lane, xx, up;
+            if (e->op != RC_KEY_DN && e->op != RC_PAD_DN && e->op != RC_PFX && e->op < RC_SET8)
+                continue;
+            at = ((float)po + (float)e->t / (float)ED_BAR_T) - (float)start;
+            up = ed_up(p, k);
+            to = up >= 0 ? ((float)po + (float)ed_at(p, (uint32_t)up)->t / (float)ED_BAR_T) - (float)start
+                         : at + 1.f / 16.f;
+            if (to < 0.f || at > (float)window)
+                continue;
+            f = 1.f - at / (float)window;
+            ft = 1.f - to / (float)window;
+            if (f < 0.f)
+                f = 0.f;
+            if (f > 1.f)
+                f = 1.f;
+            if (ft < 0.f)
+                ft = 0.f;
+            if (ft > 1.f)
+                ft = 1.f;
+            yy = horizon + f * (bottom - horizon);
+            yy2 = horizon + ft * (bottom - horizon);
+            lane = e->op == RC_PAD_DN || e->op == RC_PFX ? 16 : e->a & 15u;
+            width = ((float)topw + (float)(botw - topw) * f) * .88f / 16.f;
+            xx = cx + (int)(((float)lane - 7.5f) * (topw / 2.f + (botw - topw) * f / 2.f) / 8.f);
+            ytop = yy < yy2 ? yy : yy2;
+            ybottom = yy > yy2 ? yy : yy2;
+            fill(xx - (int)(width / 2.f), (int)ytop, (int)width, (int)(ybottom - ytop + 2), hw_event_col(e));
+            shown++;
+        }
+    }
+    if (playing_now()) {
+        float f = 1.f - (hw_focus_bar() - start) / (float)window;
+        if (f >= 0.f && f <= 1.f)
+            fill(cx - 1, horizon + (int)(f * (bottom - horizon)), 2, 5, COL_WHITE);
+    }
+    if (!shown)
+        text(1, FS(13), cx, (horizon + bottom) / 2, "PLAY OR RECORD TO FILL THE ROAD", COL_GRAY, 1);
 }
 
 /* ---------------------------------------------------------------------------------------------- the cheat sheet --- */
@@ -870,9 +1151,13 @@ static void vw_cheat(void)
 {
     static const int DP[4] = {P_LEFT, P_UP, P_RIGHT, P_DOWN}, FC[4] = {P_Y, P_X, P_A, P_B};
     cs_item_t it[24];
-    int ly = layer_now(), n = 0, i, rows, cols = 4, y0 = UY(516), x, y;
+    int ly = layer_now(), n = 0, i, rows, cols, y0 = UY(516), x, y, compact;
     float cw, ch;
     char t[48];
+    compact = ly == LY_PLAY;
+    cols = compact ? 5 : 4;
+    if (compact)
+        y0 = UY(668);
     if (pref_layout == 1 && ly == LY_PLAY)   /* the cheat sheet off: the page gets its room (held layers still show) */
         return;
     memset(it, 0, sizeof it);
@@ -912,11 +1197,6 @@ static void vw_cheat(void)
             cs_one(ly, P_R3, it, &n);
         }
     }
-    if (ly == LY_SELECT && map_stick_master) {
-        it[n].ng = 1, it[n].g[0] = G_LS, snprintf(it[n].label, sizeof it[n].label, "VOLUME"), n++;
-        it[n].ng = 1, it[n].g[0] = G_RS, snprintf(it[n].label, sizeof it[n].label, "K3 K4"), n++;
-    } else
-        it[n].ng = 2, it[n].g[0] = G_LS, it[n].g[1] = G_RS, snprintf(it[n].label, sizeof it[n].label, "K1-K4"), n++;
     if (ly == LY_SELECT)
         it[n].ng = 1, it[n].g[0] = G_START, snprintf(it[n].label, sizeof it[n].label, "R36 MENU"), n++;
     else if (ly == LY_START)
@@ -980,7 +1260,7 @@ static void vw_cheat(void)
     cw = L_W / (float)cols;
     ch = (L_H - y0 - UY(28)) / (float)(rows ? rows : 1);
     for (i = 0; i < n; i++) {
-        int r = i / cols, c = i % cols, gh = UY(22), k, last2 = r == rows - 1 && n % cols == 2;
+        int r = i / cols, c = i % cols, gh = compact ? UY(18) : UY(22), k, last2 = r == rows - 1 && n % cols == 2;
         float cwi = last2 ? cw * 2.f : cw;
         if (last2)
             c = i % cols;
@@ -988,8 +1268,8 @@ static void vw_cheat(void)
         y = y0 + UY(28) + (int)(r * ch) + ((int)ch - gh) / 2;
         for (k = 0; k < it[i].ng; k++)
             x += r_glyph(x, y, it[i].g[k], gh, p_held[it[i].g[k] < NP ? it[i].g[k] : 0] && it[i].g[k] < NP) + UX(3);
-        text_fit(1, FS(17), x + UX(4), y + (gh - font_of(1, FS(17))->h) / 2, (int)((c + 1) * cwi) - x - UX(8),
-                 it[i].label, COL_WHITE, 0);
+        text_fit(1, compact ? FS(14) : FS(17), x + UX(4), y + (gh - font_of(1, compact ? FS(14) : FS(17))->h) / 2,
+                 (int)((c + 1) * cwi) - x - UX(8), it[i].label, COL_WHITE, 0);
     }
 }
 
@@ -1061,7 +1341,7 @@ static uint32_t draw_sig(void)                   /* what the picture depends on:
     uint32_t h = 2166136261u, i;
     char t[24];
 #define MIX(v) (h = (h ^ (uint32_t)(v)) * 16777619u)
-    MIX(vw_st.step); MIX(vw_st.slice); MIX(vw_st.pads); MIX(vw_st.key); MIX(playing_now());
+    MIX(vw_st.step); MIX(vw_st.bar); MIX(vw_st.bar16); MIX((int)(vw_st.phase * 1000.f)); MIX(vw_st.slice); MIX(vw_st.pads); MIX(vw_st.key); MIX(playing_now());
     MIX(ui.page); MIX(ui.shown); MIX(ui.key_layer); MIX(ui.fx_focus); MIX(ui.fx_chain); MIX(ui.mpage); MIX(ui.gpage);
     MIX(ui.seq_lane); MIX(ui.rt_row); MIX(ui.rec); MIX(set.brk); MIX(set.pattern); MIX(set.tempo_x10);
     MIX(pfx_on()); MIX(held_keys); MIX(held_btn); MIX(p_dirty); MIX(master); MIX(ui_mode);
@@ -1076,7 +1356,9 @@ static uint32_t draw_sig(void)                   /* what the picture depends on:
     }
     MIX(wo_f != 0); MIX(ui.fx_page); MIX(ui.ntaps); MIX(ui.tap_last); MIX(set.swing);
     MIX(ui.seq_step); MIX(vw_st.bar16); MIX(pfx_sel); MIX(pfx_part);
-    MIX(ed.lvl); MIX(ed.pat); MIX(ed.bar); MIX(ed.step); MIX(ed.focus); MIX(ed.ev); MIX(ed.recit); MIX(rc_sig()); MIX(rc.on); MIX(rp.on); MIX(rp.run); MIX(pat_next);
+    for (i = 0; i < 4; i++)
+        MIX((int)(stick_ui[i] * 1000.f));
+    MIX(ed.lvl); MIX(ed.pat); MIX(ed.bar); MIX(ed.step); MIX(ed.focus); MIX(ed.ev); MIX(ed.recit); MIX(ed.highway); MIX(ed.highway_zoom); MIX(rc_sig()); MIX(rc.on); MIX(rp.on); MIX(rp.run); MIX(pat_next);
     if (playing_now())
         MIX((int)(vw_st.pos / 512.f));   /* (the playhead: about 90 moves a second at most) */
     if (SDL_GetTicks() < g_toast_t || SDL_GetTicks() < g_vol_t)
@@ -1110,28 +1392,34 @@ static int draw_frame(void)                      /* drawn (to present) or not: n
         lay_page();
         if (ui_mode == 1)
             lay_full();
-        if (L_MODE == LM_TINY && ui_mode == 0) {
+        if (L_MODE == LM_TINY && ui_mode == 0 && !(ui.page == PG_EDIT && ed.highway)) {
             vw_tiny();
             vw_cheat();
         } else if (ui_mode == 1) {
             vw_header();
             menu_draw();
         } else {
-            vw_header();
-            vw_pages(layer_now() == LY_SELECT);
-            vw_parts();
-            switch (vw_page()) {
-            case VP_HOME: vw_home(); break;
-            case VP_FX: vw_fx(); break;
-            case VP_MIXER: vw_mix(); break;
-            case VP_TAP: vw_tap(); break;
-            case VP_GLOBAL: vw_global(); break;
-            case VP_SEQ: vw_seq(); break;
-            case VP_ARP: vw_arp(); break;
-            case VP_EDIT: vw_edit(); break;
+            if (ui.page == PG_EDIT && ed.highway) {
+                vw_highway();
+            } else {
+                vw_header();
+                vw_pages(layer_now() == LY_SELECT);
+                vw_parts();
+                switch (vw_page()) {
+                case VP_HOME: vw_home(); break;
+                case VP_FX: vw_fx(); break;
+                case VP_MIXER: vw_mix(); break;
+                case VP_TAP: vw_tap(); break;
+                case VP_GLOBAL: vw_global(); break;
+                case VP_SEQ: vw_seq(); break;
+                case VP_ARP: vw_arp(); break;
+                case VP_EDIT: vw_edit(); break;
+                }
+                vw_knobs();
+                if (ui.page == PG_HOME && layer_now() == LY_PLAY)
+                    vw_highway_panel();
+                vw_cheat();
             }
-            vw_knobs();
-            vw_cheat();
         }
     }
     lay_full();

@@ -17,9 +17,11 @@ static struct {
     uint8_t hold;                        /* SELECT walked: the view stays there while playing (the next PLAY lets go) */
     uint8_t ran;                         /* (the transport ran when last looked) */
     uint8_t slice;                       /* the slice a new hit gets: the one used last */
+    uint8_t highway;                     /* HIGHWAY: the session as a road */
+    uint8_t highway_zoom;                /* 0: all bars, closer values: fewer bars */
     int16_t ev;                          /* EVENT: the event's index in its pattern, -1 an empty 16th */
     uint8_t recit;                       /* SESSION: the REC item framed (its first item, before P1) */
-} ed = {ED_SESSION, 0u, 0u, 0u, EF_ALL, 0u, 0u, 0u, 0u, -1, 0u};
+} ed = {ED_SESSION, 0u, 0u, 0u, EF_ALL, 0u, 0u, 0u, 0u, 0u, 0u, -1, 0u};
 static uint32_t ed_focus_mask(void) { return ed.focus == EF_ALL ? 0x1Eu : 1u << ed.focus; }   /* (REC's LANES: FOCUS) */
 static uint32_t ed_vel(const rc_ev_t *e) { return e->op == RC_KEY_DN ? 16u - (e->a >> 4) : 16u; }   /* a hit's, 1..16 */
 #define ED_BAR_T (16u * RC_TPS)          /* a bar's ticks */
@@ -228,6 +230,8 @@ static void ed_open(void)                /* EDIT from another page: SESSION, the
     ed.bar = ed.step = 0u;
     ed.ev = -1;
     ed.hold = 0u;
+    ed.highway = 0u;
+    ed.highway_zoom = 0u;
     ui.page = PG_EDIT;
 }
 static void ed_say(void)                 /* where you are, said */
@@ -260,8 +264,19 @@ static void ed_into_event(void)          /* BAR > EVENT: the 16th's first event,
     if (i >= 0 && ed_at(ed.pat, (uint32_t)i)->t / RC_TPS == (uint32_t)ed.bar * 16u + ed.step)
         ed.ev = (int16_t)i;
 }
-static void ed_zoom(int out)             /* EDIT: in (from EVENT round to SESSION); SEL + EDIT: out */
+static void ed_zoom(int out)             /* EDIT: in (from EVENT round to SESSION); SEL + EDIT toggles HIGHWAY */
 {
+    if (ed.highway) {                      /* EDIT returns to the session */
+        ed.highway = 0u;
+        ed_say();
+        return;
+    }
+    if (out && ed.lvl == ED_SESSION && !ed.recit) {
+        ed.highway = 1u;
+        ed.highway_zoom = 0u;
+        say("EDIT", "HIGHWAY");
+        return;
+    }
     if (out)
         ed.lvl = ed.lvl ? (uint8_t)(ed.lvl - 1u) : 0u;
     else if (ed.lvl == ED_SESSION && ed.recit)
@@ -308,8 +323,13 @@ static void ed_walk(int32_t d)           /* SELECT: the level's next or previous
     }
     ed_say();
 }
-static void ed_lane_turn(int32_t d)      /* SEL + SELECT: the lane in focus */
+static void ed_lane_turn(int32_t d)      /* SEL + SELECT: the lane in focus, or HIGHWAY zoom */
 {
+    if (ed.highway) {
+        ed.highway_zoom = (uint8_t)clamp((int32_t)ed.highway_zoom + (d > 0 ? 1 : -1), 0, 4);
+        say_int("HIGHWAY", 128 >> ed.highway_zoom, ed.highway_zoom ? " BARS" : " BARS / SESSION");
+        return;
+    }
     ed.focus = (uint8_t)((ed.focus + (d > 0 ? 1u : EF_N - 1u)) % EF_N);
     if (ed.lvl == ED_EVENT && ed_ev_ok() && !ed_shown(ed.pat, ed_at(ed.pat, (uint32_t)ed.ev)))
         ed_into_event();

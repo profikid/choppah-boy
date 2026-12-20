@@ -72,6 +72,33 @@ static float t_tail(void)                /* a slice hit while stopped: what is l
     t_sound(8000u);
     return t_peak;
 }
+static void t_sticks(void)
+{
+    float was = key_axis[0];
+    key_axis[0] = 1.0f;
+    sticks_update(0.1f);
+    t_ok(stick_ui[0] > 0.1f, "left stick UI follows its input");
+    key_axis[0] = 0.0f;
+    sticks_update(0.1f);
+    t_ok(stick_ui[0] > 0.0f, "left stick UI eases instead of snapping");
+    for (int i = 0; i < 12; i++)
+        sticks_update(0.1f);
+    t_ok(fabsf(stick_ui[0]) < 0.01f, "left stick UI springs back to centre");
+    key_axis[0] = was;
+}
+static void t_highway(void)
+{
+    ed_open();
+    t_ok(!ed.highway, "EDIT opens on SESSION");
+    ed_zoom(1);
+    t_ok(ed.highway, "SEL + EDIT opens HIGHWAY from SESSION");
+    t_ok(ed.highway_zoom == 0u, "HIGHWAY starts at the full session view");
+    ed_lane_turn(1);
+    t_ok(ed.highway_zoom == 1u, "SELECT zooms HIGHWAY");
+    ed_zoom(0);
+    t_ok(!ed.highway, "EDIT returns from HIGHWAY to SESSION");
+    ui.page = PG_HOME;
+}
 static void t_play(void)
 {
     t_ok(n_breaks == 6u && !n_user, "the built-in breaks are there");
@@ -264,6 +291,8 @@ static int self_test(void)
         fprintf(stderr, "CHOPPAH_DATA (%s) has a session in it: give the tests an empty folder\n", g_dir);
         return 2;
     }
+    t_sticks();
+    t_highway();
     t_play();
     t_pages();
     t_fx();

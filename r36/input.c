@@ -349,6 +349,7 @@ static uint8_t p_held[NP];               /* physical buttons down */
 static act_t p_act[NP];                  /* what each did when it went down */
 static uint32_t p_t[NP];                 /* when (ticks): the encoders' repeat */
 static float stick[4];                   /* the sticks, -1..1 after the dead zone (y: up +) */
+static float stick_ui[4];                /* spring-centred positions drawn in the cheat sheet */
 static uint32_t lay_t[2];                /* START / SELECT went down (ticks), 0 up */
 static uint8_t lay_used[2];              /* something else used while it was held: no tap on its release */
 static int ui_mode;                      /* 0 CHOPPAH, 1 the R36 menu, 2 the sample editor */
@@ -548,6 +549,12 @@ static void sticks_update(float dt)
         if (key_axis[a] != 0.f)
             v = key_axis[a];
         stick[a] = v;
+        {
+            float follow = dt > 0.f ? 1.f - expf(-dt * 18.f) : 1.f;
+            stick_ui[a] += (v - stick_ui[a]) * follow;
+            if (v == 0.f && fabsf(stick_ui[a]) < 0.001f)
+                stick_ui[a] = 0.f;
+        }
     }
     if (ui_mode)
         return;

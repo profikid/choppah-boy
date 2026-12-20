@@ -85,7 +85,7 @@ jobs:
           make -C r36 clean
           make -C r36 aarch64 CROSS="$GITHUB_WORKSPACE/decks4all/cross"
           make -C r36 port CROSS="$GITHUB_WORKSPACE/decks4all/cross"
-          unzip -l r36/dist/choppah-boy-0.6.zip | tee build-zip.txt
+          unzip -l r36/dist/choppah-boy-0.7.zip | tee build-zip.txt
           for f in choppah.sh choppah/port.json choppah/choppah.aarch64 choppah/breaks.bank; do grep -F "$f" build-zip.txt; done
       - name: Run the handheld binary's checks (emulated ARM)
         working-directory: r36
