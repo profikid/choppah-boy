@@ -98,6 +98,15 @@ static void t_highway(void)
     ed_zoom(0);
     t_ok(!ed.highway, "EDIT returns from HIGHWAY to SESSION");
     ui.page = PG_HOME;
+    highway_full = 0u;
+    ed.highway_zoom = 0u;
+    press(P_SELECT), t_go(20), press(P_R2), t_go(20), release(P_R2), release(P_SELECT), t_go(20);
+    t_ok(highway_full, "SELECT + R2 opens the full-screen HIGHWAY");
+    press(P_SELECT), t_go(20), press(P_R3), t_go(20), release(P_R3), release(P_SELECT), t_go(20);
+    t_ok(ed.highway_zoom == 1u, "SELECT + R3 zooms the full-screen HIGHWAY");
+    press(P_SELECT), t_go(20), press(P_R2), t_go(20), release(P_R2), release(P_SELECT), t_go(20);
+    t_ok(!highway_full, "SELECT + R2 returns to the PLAY panel");
+    ed.highway_zoom = 0u;
 }
 static void t_play(void)
 {

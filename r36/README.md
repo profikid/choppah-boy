@@ -102,6 +102,8 @@ These are the defaults. Every layer except the two locked keys can be changed in
 | R2 | PLAY / STOP |
 | L2 | SEL |
 | L3 / R3 (click the sticks) | the break - / + |
+| SELECT (FN) + R2 | toggle the Highway full-screen view |
+| SELECT (FN) + L3 / R3 | Highway zoom out / in: 128, 64, 32, 16, 8 bars |
 | START tap | REC |
 | SELECT tap | the next item (CHOPPAH's SELECT) |
 
@@ -159,7 +161,7 @@ turns right now; the cheat sheet sits under them.
 | **TAP** | tap tempo and the tempo as it is. |
 | **ARP** | the 11 black keys, each an effect you hold (or latch with SEL), and every knob bank of the one shown. |
 | **SEQ** | steps 1-16 and 17-32 with each step's slice and dots for pads, layer and moves, plus the KICK / SNARE / HAT lanes. Footer: recording, playing, next pattern. |
-| **EDIT** | the session editor: session > pattern > bar > event, 16 cells a level, the bar's lanes with each thing played; REC's settings. Hold **L2 + UP** (SEL + EDIT) on SESSION to open **HIGHWAY**, a full-screen perspective road of the recorded session. SELECT zooms the road; SEL + SELECT walks its window; EDIT returns to SESSION. |
+| **EDIT** | the session editor: session > pattern > bar > event, 16 cells a level, the bar's lanes with each thing played; REC's settings. Hold **L2 + UP** (SEL + EDIT) on SESSION to open **HIGHWAY**. The PLAY panel keeps the compact Highway road; **SELECT (FN) + R2** opens its full-screen perspective view, and **SELECT + L3/R3** changes 128/64/32/16/8-bar zoom. The camera follows the session clock while playing and stays fixed when stopped. |
 | **GLOBAL** | MIDI (follow a clock, the channel heard), PITCH, SYSTEM, all at once. |
 
 ![SEQ](docs/seq.png) ![GLOBAL](docs/global.png)
