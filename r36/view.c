@@ -747,22 +747,108 @@ static float hw_focus_bar(void)
     }
     return pos;
 }
+/* Highway transport state.  The camera follows the recorder's session clock,
+ * not the amount of content currently visible.  That distinction is what makes
+ * the beta road move continuously while a pattern loops. */
+static struct {
+    uint32_t tick;
+    float t, off, n;
+    uint8_t ready;
+} hw_rt;
+static float hw_view_kf(float window)
+{
+    return brk_clampf((7.f - brk_log2f_c(window)) * (1.f / 4.4f), 0.f, 1.f);
+}
+static void hw_runtime(void)
+{
+    uint32_t now = SDL_GetTicks();
+    float aim = hw_focus_bar(), target = 128.f / (float)(1u << ed.highway_zoom);
+    float dt = hw_rt.tick ? (now - hw_rt.tick) / 1000.f : 0.f;
+    float d;
+    if (dt > .1f)
+        dt = .1f;
+    hw_rt.tick = now;
+    if (!hw_rt.ready || !playing_now()) {
+        hw_rt.t = aim;
+        hw_rt.off = 0.f;
+        hw_rt.ready = 1u;
+    } else {
+        d = aim - hw_rt.t;
+        /* A pattern boundary is a real session jump.  Inside a pattern the
+         * reference uses a short critically damped correction. */
+        if (fabsf(d) > 4.f)
+            hw_rt.t = aim;
+        else
+            hw_rt.t += d * brk_clampf(dt * 18.f, 0.f, 1.f);
+    }
+    hw_rt.n += (target - hw_rt.n) * brk_clampf(dt * 12.f, 0.f, 1.f);
+    if (hw_rt.n < 1.f)
+        hw_rt.n = target;
+}
 static float hw_window_start(uint32_t total, uint32_t window)
 {
-    /* Beta keeps the current beat near the player's end of the road. The future
-     * therefore enters at the horizon and travels down toward the playhead. */
     float extent = total > 128u ? (float)total : 128.f;
-    float k = brk_log2f_c((float)window);
-    float view_k = brk_clampf((7.f - k) * (1.f / 4.4f), 0.f, 1.f);
-    float start = hw_focus_bar() - (float)window * 0.09f;
-    float max_start = extent - (float)window * (1.f - 0.91f * view_k);
-    if (start < 0.f)
-        start = 0.f;
+    float view_k = hw_view_kf((float)window);
+    float n = hw_rt.n > 0.f ? hw_rt.n : (float)window;
+    float start = hw_rt.t + hw_rt.off - n * .09f;
+    float min_start = -n * .09f * view_k;
+    float max_start = extent - n * (1.f - .91f * view_k);
+    if (start < min_start)
+        start = min_start;
     if (start > max_start)
         start = max_start;
     return start;
 }
-static void vw_highway(void)
+static float hw_view_scale(float u, float depth)
+{
+    if (u < -.08f)
+        u = -.08f;
+    return 1.f / (1.f + u * depth);
+}
+static float hw_view_y(float u, float top, float bottom, float depth)
+{
+    float s = hw_view_scale(u, depth);
+    return bottom - (bottom - top) * u * (1.f + depth) * s;
+}
+static float hw_event_x(int lane, float cx, float lane_width, float u, float depth)
+{
+    return cx + ((float)lane - 7.5f) * lane_width * hw_view_scale(u, depth);
+}
+static void hw_waveform(int slice, int x, int y, int w, int h)
+{
+    int i;
+    uint32_t a, z;
+    if (!vw_b || !vw_b->pcm || slice < 0 || (uint32_t)slice >= vw_b->nslices || w < 3 || h < 3)
+        return;
+    a = vw_b->slice[slice], z = vw_b->slice[slice + 1];
+    for (i = 1; i < w - 1; i++) {
+        uint32_t lo = a + (uint32_t)(((uint64_t)(z - a) * (uint32_t)i) / (uint32_t)w);
+        uint32_t hi = a + (uint32_t)(((uint64_t)(z - a) * (uint32_t)(i + 1)) / (uint32_t)w);
+        uint32_t j;
+        int peak = 0;
+        for (j = lo; j < hi && j < z; j += (hi - lo) > 2u ? (hi - lo) / 2u : 1u)
+            if (abs(vw_b->pcm[j]) > peak)
+                peak = abs(vw_b->pcm[j]);
+        peak = peak * h / 65536;
+        if (peak < 1)
+            peak = 1;
+        fill(x + i, y + h / 2 - peak, 1, peak * 2, COL_WHITE);
+    }
+}
+static void hw_reaction(int cx, int top, int bottom, int lane_width)
+{
+    int kick = playing_now() && vw_st.slice >= 0 && (roles_now[vw_st.slice] >> ROLE_KICK & 1u);
+    int snare = playing_now() && vw_st.slice >= 0 && (roles_now[vw_st.slice] >> ROLE_SNARE & 1u);
+    if (kick) {
+        fill(cx - lane_width * 2, bottom - UY(8), lane_width * 4, UY(4), COL_WHITE);
+        fill(cx - lane_width, bottom - UY(14), lane_width * 2, UY(3), COL_HI);
+    }
+    if (snare) {
+        fill(UX(8), top + UY(10), UX(5), bottom - top - UY(20), COL_AMB);
+        fill(L_W - UX(13), top + UY(10), UX(5), bottom - top - UY(20), COL_AMB);
+    }
+}
+static void __attribute__((unused)) vw_highway_legacy(void)
 {
     uint32_t total = NPAT * RC_BARS_MAX, p, k, window, shown = 0u;
     float start;
@@ -1007,7 +1093,7 @@ static void vw_knobs(void)
     }
 }
 
-static void vw_highway_panel(void)
+static void __attribute__((unused)) vw_highway_panel_legacy(void)
 {
     uint32_t total = NPAT * RC_BARS_MAX, p, k, window, shown = 0u;
     float start;
@@ -1097,7 +1183,149 @@ static void vw_highway_panel(void)
         text(1, FS(13), cx, (horizon + bottom) / 2, "PLAY OR RECORD TO FILL THE ROAD", COL_GRAY, 1);
 }
 
-/* ---------------------------------------------------------------------------------------------- the cheat sheet --- */
+/* The FM-1 Highway renderer.  Unlike the first port, every object below uses
+ * the same session coordinate and perspective transform: events, grid,
+ * playhead, gates, waveform blocks, and automation rails all travel toward
+ * the player at the bottom of the road. */
+static void hw_draw(int panel)
+{
+    uint32_t total = NPAT * RC_BARS_MAX, p, k, shown = 0u;
+    float window, start, view_k, depth, lane_width;
+    int x0, y0, w, h, top, bottom, cx, lane;
+    char t[64];
+    hw_runtime();
+    x0 = panel ? UX(8) : 0;
+    y0 = panel ? UY(516) : 0;
+    w = panel ? L_W - UX(16) : L_W;
+    h = panel ? UY(144) : L_H;
+    top = y0 + (panel ? h * 24 / 100 : UY(56));
+    bottom = y0 + h * 94 / 100;
+    cx = x0 + w / 2;
+    window = hw_rt.n > 0.f ? hw_rt.n : 128.f;
+    start = hw_window_start(total, (uint32_t)(window + .5f));
+    view_k = hw_view_kf(window);
+    depth = 9.f * view_k;
+    lane_width = (w / 240.f) * (10.6f + 6.9f * view_k);
+    if (!panel) {
+        fill(0, 0, L_W, L_H, COL_BG);
+        text(1, FS(30), UX(18), UY(16), "HIGHWAY", COL_HI, 0);
+        text(0, FS(14), UX(18), UY(48), "FM-1 SESSION ROAD  |  SELECT: ZOOM  |  SELECT + R2: RETURN", COL_DIM, 0);
+    } else {
+        fill(x0, y0, w, h, COL_BG);
+        text_fit(1, FS(16), x0 + UX(8), y0 + UY(5), w - UX(16),
+                 vw_modifier_hint(layer_now()) ? vw_modifier_hint(layer_now()) : "HIGHWAY", COL_HI, 0);
+    }
+    snprintf(t, sizeof t, "%u BARS", (unsigned)(window + .5f));
+    text(1, panel ? FS(12) : FS(18), panel ? x0 + w - UX(8) : L_W - UX(18),
+         panel ? y0 + UY(8) : UY(24), t, COL_GRAY, 2);
+
+    /* Perspective lane lines.  At 128 bars depth is zero; at 32/16 the
+     * horizon narrows exactly as the reference does. */
+    for (lane = 0; lane <= 16; lane++) {
+        int xa = (int)hw_event_x(lane, (float)cx, lane_width, 1.f, depth);
+        int xb = (int)hw_event_x(lane, (float)cx, lane_width, 0.f, depth);
+        SDL_SetRenderDrawColor(g_ren, COL_LINE.r, COL_LINE.g, COL_LINE.b, 255);
+        SDL_RenderDrawLine(g_ren, xa, top, xb, bottom);
+    }
+    {
+        int32_t first = (int32_t)floorf(start * 16.f) - 1;
+        int32_t last = (int32_t)ceilf((start + window) * 16.f);
+        int32_t kk;
+        for (kk = first; kk <= last; kk++) {
+            float u = ((float)kk / 16.f - start) / window;
+            float yy;
+            int left, right;
+            if (u < -.08f || u > 1.f)
+                continue;
+            yy = hw_view_y(u, (float)top, (float)bottom, depth);
+            left = (int)hw_event_x(0, (float)cx, lane_width, u, depth);
+            right = (int)hw_event_x(16, (float)cx, lane_width, u, depth);
+            if (kk % 16 == 0)
+                fill(left, (int)yy, right - left, panel ? 1 : UY(2) > 1 ? UY(2) : 2, COL_DIM);
+            else if (kk % 4 == 0)
+                fill(left, (int)yy, right - left, 1, COL_LINE);
+        }
+    }
+
+    /* Events are session slots.  Empty future space remains empty; it is not
+     * compressed out of the camera. */
+    for (p = 0; p < NPAT; p++) {
+        const pat_t *q = &pats.p[p];
+        float po = hw_pat_base(p);
+        if (!q->n)
+            continue;
+        for (k = 0; k < q->n; k += rc_len(ed_at(p, k))) {
+            const rc_ev_t *e = ed_at(p, k);
+            int up, lane_i, ex, ew, ey, ey2, rail, slice = -1;
+            float at, to, u, ut, s, st, yy, yy2, width;
+            col_t c;
+            if (e->op != RC_KEY_DN && e->op != RC_PAD_DN && e->op != RC_PFX && e->op < RC_SET8)
+                continue;
+            at = po + (float)e->t / (float)ED_BAR_T - start;
+            up = ed_up(p, k);
+            to = up >= 0 ? po + (float)ed_at(p, (uint32_t)up)->t / (float)ED_BAR_T - start : at + 1.f / 16.f;
+            if (to < -.08f * window || at > window)
+                continue;
+            u = brk_clampf(at / window, -.08f, 1.f);
+            ut = brk_clampf(to / window, -.08f, 1.f);
+            s = hw_view_scale(u, depth);
+            st = hw_view_scale(ut, depth);
+            yy = hw_view_y(u, (float)top, (float)bottom, depth);
+            yy2 = hw_view_y(ut, (float)top, (float)bottom, depth);
+            ey = (int)(yy < yy2 ? yy : yy2);
+            ey2 = (int)(yy > yy2 ? yy : yy2);
+            if (e->op >= RC_SET8) {
+                /* Move/automation values are rails, not note blocks.  Keep
+                 * two rail families at the edges of the road. */
+                rail = e->op & 3u;
+                ex = rail < 2 ? x0 + UX(12 + rail * 8) : x0 + w - UX(12 + (rail - 2) * 8);
+                SDL_SetRenderDrawColor(g_ren, COL_AMB.r, COL_AMB.g, COL_AMB.b, 255);
+                SDL_RenderDrawLine(g_ren, ex, ey, ex, ey2 > ey ? ey2 : ey + 2);
+                fill(ex - UX(3), ey - UY(2), UX(7), UY(4), COL_HI);
+                shown++;
+                continue;
+            }
+            lane_i = e->op == RC_PAD_DN || e->op == RC_PFX ? 16 : e->a & 15u;
+            width = lane_width * s * .82f;
+            ex = (int)hw_event_x(lane_i, (float)cx, lane_width, u, depth);
+            c = hw_event_col(e);
+            ew = (int)(width < 2.f ? 2.f : width);
+            fill(ex - ew / 2, ey, ew, ey2 - ey + (panel ? 2 : UY(5)), c);
+            if (e->op == RC_KEY_DN) {
+                slice = e->a & 15u;
+                hw_waveform(slice, ex - ew / 2, ey, ew, ey2 - ey + 1);
+            } else {
+                frame(ex - ew / 2, ey, ew, ey2 - ey + (panel ? 2 : UY(5)), 1, COL_WHITE);
+            }
+            if (e->op == RC_PAD_DN || e->op == RC_PFX)
+                text_fit(1, panel ? FS(9) : FS(12), ex, ey + UY(3), ew, e->op == RC_PFX ? "FX" : "GATE", COL_BG, 1);
+            shown++;
+            (void)st;
+        }
+    }
+    /* Held FX gates are visible at the player end, even when their event is
+     * outside the current camera slice. */
+    for (k = 0; k < BRK_NPADS; k++)
+        if (vw_st.pads >> k & 1u) {
+            int gx = x0 + UX(16) + (int)((uint32_t)k * (uint32_t)(w - UX(32)) / BRK_NPADS);
+            frame(gx, bottom - UY(24), (w - UX(32)) / BRK_NPADS - UX(3), UY(18), 1, COL_HI);
+        }
+    if (playing_now()) {
+        float u = (hw_rt.t + hw_rt.off - start) / window;
+        if (u >= -.08f && u <= 1.f) {
+            int py = (int)hw_view_y(u, (float)top, (float)bottom, depth);
+            int pw = (int)(lane_width * hw_view_scale(u, depth));
+            fill(cx - pw, py, pw * 2, panel ? UY(3) : UY(6), COL_WHITE);
+        }
+    }
+    hw_reaction(cx, top, bottom, (int)lane_width);
+    if (!shown)
+        text(1, panel ? FS(13) : FS(22), cx, (top + bottom) / 2, "PLAY OR RECORD TO FILL THE ROAD", COL_GRAY, 1);
+    if (!panel)
+        text(0, FS(14), UX(18), L_H - UY(18), "HIGHWAY: SELECT ZOOMS  |  SELECT + R2 TO RETURN TO THE PLAY PANEL", COL_GRAY, 0);
+}
+
+/* -------------------------------------------------------------------------------------------------------------- the cheat sheet --- */
 typedef struct {
     int g[4], ng;
     char label[40];
@@ -1361,8 +1589,11 @@ static uint32_t draw_sig(void)                   /* what the picture depends on:
     for (i = 0; i < 4; i++)
         MIX((int)(stick_ui[i] * 1000.f));
     MIX(ed.lvl); MIX(ed.pat); MIX(ed.bar); MIX(ed.step); MIX(ed.focus); MIX(ed.ev); MIX(ed.recit); MIX(ed.highway); MIX(ed.highway_zoom); MIX(rc_sig()); MIX(rc.on); MIX(rp.on); MIX(rp.run); MIX(pat_next);
+    MIX(highway_full);
     if (playing_now())
         MIX((int)(vw_st.pos / 512.f));   /* (the playhead: about 90 moves a second at most) */
+    if (highway_full || (ui.page == PG_HOME && (layer_now() == LY_PLAY || vw_modifier_hint(layer_now()))))
+        MIX(SDL_GetTicks() / 33u);       /* Highway is a 30 fps state machine, not a 16th-note repaint */
     if (SDL_GetTicks() < g_toast_t || SDL_GetTicks() < g_vol_t)
         MIX(SDL_GetTicks() / 50u);
 #undef MIX
@@ -1394,15 +1625,15 @@ static int draw_frame(void)                      /* drawn (to present) or not: n
         lay_page();
         if (ui_mode == 1)
             lay_full();
-        if (L_MODE == LM_TINY && ui_mode == 0 && !(ui.page == PG_EDIT && ed.highway)) {
+        if (L_MODE == LM_TINY && ui_mode == 0 && !highway_full && !(ui.page == PG_EDIT && ed.highway)) {
             vw_tiny();
             vw_cheat();
         } else if (ui_mode == 1) {
             vw_header();
             menu_draw();
         } else {
-            if (ui.page == PG_EDIT && ed.highway) {
-                vw_highway();
+            if (highway_full || (ui.page == PG_EDIT && ed.highway)) {
+                hw_draw(0);
             } else {
                 vw_header();
                 vw_pages(layer_now() == LY_SELECT);
@@ -1419,7 +1650,7 @@ static int draw_frame(void)                      /* drawn (to present) or not: n
                 }
                 vw_knobs();
                 if (ui.page == PG_HOME && (layer_now() == LY_PLAY || vw_modifier_hint(layer_now())))
-                    vw_highway_panel();
+                    hw_draw(1);
                 vw_cheat();
             }
         }

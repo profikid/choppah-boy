@@ -353,6 +353,7 @@ static float stick_ui[4];                /* spring-centred positions drawn in th
 static uint32_t lay_t[2];                /* START / SELECT went down (ticks), 0 up */
 static uint8_t lay_used[2];              /* something else used while it was held: no tap on its release */
 static int ui_mode;                      /* 0 CHOPPAH, 1 the R36 menu, 2 the sample editor */
+static uint8_t highway_full;              /* SELECT (FN) + R2: the Highway without replacing the base UI */
 static uint8_t key_ref[32], btn_ref[NB]; /* how many actions hold each key and button */
 static uint32_t g_vol_t;                 /* the volume moved: the screen shows it */
 static uint8_t p_dirty;                  /* what the cheat sheet shows changed */
@@ -469,6 +470,22 @@ static void press(int p)
     }
     if (ui_mode == 2) {
         editor_press(p);
+        return;
+    }
+    if (p == P_R2 && p_held[P_SELECT] && !ui_mode) {
+        /* SELECT is the free FN layer. Keep R2 out of PLAY/STOP when it is
+         * pressed with FN: this toggles Highway full-screen instead. */
+        highway_full ^= 1u;
+        lay_used[1] = 1u;
+        p_act[p] = (act_t){AK_NONE, 0, 0, 0};
+        say("HIGHWAY", highway_full ? "FULL SCREEN" : "PLAY PANEL");
+        return;
+    }
+    if (highway_full && p_held[P_SELECT] && (p == P_L3 || p == P_R3) && !ui_mode) {
+        ed.highway_zoom = (uint8_t)clamp((int32_t)ed.highway_zoom + (p == P_R3 ? 1 : -1), 0, 4);
+        lay_used[1] = 1u;
+        p_act[p] = (act_t){AK_NONE, 0, 0, 0};
+        say_int("HIGHWAY", 128 >> ed.highway_zoom, " BARS");
         return;
     }
     if (p == P_START || p == P_SELECT) {
