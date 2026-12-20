@@ -62,8 +62,9 @@ To use your own breaks, put WAV, MP3 or FLAC files in `ports/choppah/samples/` (
 - **A handheld screen for every page:** HOME, FX, MIXER, TAP, ARP, SEQ, EDIT, GLOBAL, each drawn for a big
   screen.
 - **Button cheat sheet** at the bottom of the screen. It always shows what each button does in the layer you are
-  holding, and changes the moment you hold one. The two analog-stick circles are live: their dots follow the stick and
-  spring back to centre when released. Choose ALWAYS or only while a layer is held.
+  holding, and changes the moment you hold one. On PLAY, the panel above it has two live analog-stick circles: their
+  dots follow the sticks and spring back to centre when released. The bottom sheet stays compact and button-only. Choose
+  ALWAYS or only while a layer is held.
 - **Full control from the gamepad:** every CHOPPAH key, button and knob is reachable through the layers below. Nothing
   needs a touch screen, keyboard or mouse.
 - **Layers:** hold R1, hold L1, hold both, hold SELECT, hold START. Quick presses of START and SELECT have their

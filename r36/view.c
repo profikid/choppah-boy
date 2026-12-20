@@ -877,12 +877,32 @@ static void vw_edit(void)
 }
 
 /* --------------------------------------------------------------------------------------------------- K1-K4 --- */
+static void vw_play_sticks(void)
+{
+    int y = UY(412), h = UY(92), r = UY(27), cy = y + UY(47), i;
+    const int cx[2] = {L_W / 3, L_W * 2 / 3};
+    const char *const title[2] = {"LEFT STICK", "RIGHT STICK"};
+    const char *const axes[2] = {"K1 / K2", "K3 / K4"};
+    fill(0, y, L_W, h, mixc(COL_BG, COL_BLOCK, 0.5f));
+    for (i = 0; i < 2; i++) {
+        int si = i * 2, dx = (int)(stick_ui[si] * (r * 3 / 5)), dy = (int)(stick_ui[si + 1] * (r * 3 / 5));
+        text(1, FS(14), cx[i], y + UY(8), title[i], COL_DIM, 1);
+        r_ring(cx[i], cy, r, UY(4) > 2 ? UY(4) : 2, COL_HI);
+        fill_disc(cx[i] + dx, cy - dy, UY(11),
+                  fabsf(stick_ui[si]) + fabsf(stick_ui[si + 1]) > 0.02f ? COL_HI : COL_WHITE);
+        text(1, FS(14), cx[i], y + h - UY(8) - font_of(1, FS(14))->h, axes[i], COL_GRAY, 1);
+    }
+}
 static void vw_knobs(void)
 {
     static const char *const ST[4] = {"L STICK X", "L STICK Y", "R STICK X", "R STICK Y"};
     int y = UY(412), h = UY(92), i;
     float w = L_W / 4.f;
     char t[24], ctx[32] = "";
+    if (layer_now() == LY_PLAY) {          /* PLAY's panel is the two sticks; buttons stay in the compact footer */
+        vw_play_sticks();
+        return;
+    }
     if (ui.shown >= 100)                 /* a white key held: its loop, or (FX) its slice's effect */
         snprintf(ctx, sizeof ctx, "SLICE %d %s", ui.shown - 99, ui.key_layer ? "EFFECT" : "LOOP");
     else if (ui.shown >= 0)
@@ -981,9 +1001,11 @@ static void vw_cheat(void)
 {
     static const int DP[4] = {P_LEFT, P_UP, P_RIGHT, P_DOWN}, FC[4] = {P_Y, P_X, P_A, P_B};
     cs_item_t it[24];
-    int ly = layer_now(), n = 0, i, rows, cols = 4, y0 = UY(516), x, y;
+    int ly = layer_now(), n = 0, i, rows, cols, y0 = UY(516), x, y, compact;
     float cw, ch;
     char t[48];
+    compact = ly == LY_PLAY;
+    cols = compact ? 5 : 4;
     if (pref_layout == 1 && ly == LY_PLAY)   /* the cheat sheet off: the page gets its room (held layers still show) */
         return;
     memset(it, 0, sizeof it);
@@ -1023,11 +1045,6 @@ static void vw_cheat(void)
             cs_one(ly, P_R3, it, &n);
         }
     }
-    if (ly == LY_SELECT && map_stick_master) {
-        it[n].ng = 1, it[n].g[0] = G_LS, snprintf(it[n].label, sizeof it[n].label, "VOLUME"), n++;
-        it[n].ng = 1, it[n].g[0] = G_RS, snprintf(it[n].label, sizeof it[n].label, "K3 K4"), n++;
-    } else
-        it[n].ng = 2, it[n].g[0] = G_LS, it[n].g[1] = G_RS, snprintf(it[n].label, sizeof it[n].label, "K1-K4"), n++;
     if (ly == LY_SELECT)
         it[n].ng = 1, it[n].g[0] = G_START, snprintf(it[n].label, sizeof it[n].label, "R36 MENU"), n++;
     else if (ly == LY_START)
@@ -1091,7 +1108,7 @@ static void vw_cheat(void)
     cw = L_W / (float)cols;
     ch = (L_H - y0 - UY(28)) / (float)(rows ? rows : 1);
     for (i = 0; i < n; i++) {
-        int r = i / cols, c = i % cols, gh = UY(22), k, last2 = r == rows - 1 && n % cols == 2;
+        int r = i / cols, c = i % cols, gh = compact ? UY(18) : UY(22), k, last2 = r == rows - 1 && n % cols == 2;
         float cwi = last2 ? cw * 2.f : cw;
         if (last2)
             c = i % cols;
@@ -1099,8 +1116,8 @@ static void vw_cheat(void)
         y = y0 + UY(28) + (int)(r * ch) + ((int)ch - gh) / 2;
         for (k = 0; k < it[i].ng; k++)
             x += r_glyph(x, y, it[i].g[k], gh, p_held[it[i].g[k] < NP ? it[i].g[k] : 0] && it[i].g[k] < NP) + UX(3);
-        text_fit(1, FS(17), x + UX(4), y + (gh - font_of(1, FS(17))->h) / 2, (int)((c + 1) * cwi) - x - UX(8),
-                 it[i].label, COL_WHITE, 0);
+        text_fit(1, compact ? FS(14) : FS(17), x + UX(4), y + (gh - font_of(1, compact ? FS(14) : FS(17))->h) / 2,
+                 (int)((c + 1) * cwi) - x - UX(8), it[i].label, COL_WHITE, 0);
     }
 }
 

@@ -12,8 +12,8 @@ The cheat sheet at the bottom of the screen always shows what each button does i
   (under a quarter second, nothing else pressed) and it does its tap.
 - L2 is SEL (CHOPPAH's shift) in every layer, so all of CHOPPAH's SEL combinations work.
 - The sticks are always K1-K4 (left: K1 left/right, K2 up/down; right: K3, K4). Hold a slice or a pad and turn
-  them to tune it. The cheat-sheet circles show the live stick positions and spring back to centre on release. With
-  SELECT held the left stick is the volume.
+  them to tune it. The PLAY panel shows the two live stick circles; their dots follow the sticks and spring back to
+  centre on release. With SELECT held the left stick is the volume.
 - SELECT + START held together: the R36 menu.
 
 ## PLAY (nothing held)
