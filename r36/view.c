@@ -1380,10 +1380,8 @@ static void vw_cheat(void)
     int ly = layer_now(), n = 0, i, rows, cols, y0 = UY(516), x, y, compact;
     float cw, ch;
     char t[48];
-    compact = ly == LY_PLAY;
+    compact = ly == LY_PLAY || vw_modifier_hint(ly);
     cols = compact ? 5 : 4;
-    if (vw_modifier_hint(ly))             /* modifier layers keep the PLAY surface; only its footer text changes */
-        return;
     if (compact)
         y0 = UY(668);
     if (pref_layout == 1 && ly == LY_PLAY)   /* the cheat sheet off: the page gets its room (held layers still show) */
