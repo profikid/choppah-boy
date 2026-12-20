@@ -1,4 +1,4 @@
-# CHOPPAH BOY — controls (0.6)
+# CHOPPAH BOY — controls (0.7)
 
 CHOPPAH by Laurens Profittlich (github.com/profikid/choppah-boy, MPL-2.0). Interface and R36 port: Kim Schultz · @kimschultz.jpg · kimschultz.com.br.
 Bug reports: Instagram @kimschultz.jpg.
@@ -12,7 +12,8 @@ The cheat sheet at the bottom of the screen always shows what each button does i
   (under a quarter second, nothing else pressed) and it does its tap.
 - L2 is SEL (CHOPPAH's shift) in every layer, so all of CHOPPAH's SEL combinations work.
 - The sticks are always K1-K4 (left: K1 left/right, K2 up/down; right: K3, K4). Hold a slice or a pad and turn
-  them to tune it. With SELECT held the left stick is the volume.
+  them to tune it. The cheat-sheet circles show the live stick positions and spring back to centre on release. With
+  SELECT held the left stick is the volume.
 - SELECT + START held together: the R36 menu.
 
 ## PLAY (nothing held)
@@ -53,6 +54,13 @@ The cheat sheet at the bottom of the screen always shows what each button does i
 | B | FX slot on / off (CHOPPAH's SEL + FX) |
 | L3 / R3 | pattern - / + |
 | SELECT | the R36 menu |
+
+## HIGHWAY (EDIT's session road)
+
+Open EDIT from the PAGES layer, then hold **SELECT + L2** and press **UP**. HIGHWAY shows the recorded session as a
+full-screen perspective road: slices become lanes, pads become gates, and held events keep their duration. SELECT zooms
+from the whole session toward the current window. With SEL held, SELECT walks the window. Press EDIT again to return to
+SESSION.
 
 ## The R36 menu (SELECT + START)
 
