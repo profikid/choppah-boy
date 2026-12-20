@@ -726,14 +726,18 @@ static col_t hw_event_col(const rc_ev_t *e)
 static float hw_focus_bar(void)
 {
     uint32_t p, current = playing_now() ? set.pattern % NPAT : ed.pat % NPAT;
-    uint32_t current_bars = pats.p[current].bars ? pats.p[current].bars : rc_break_bars();
-    float pos = 0.f;
+    float pos = 0.f, local = 0.f;
     for (p = 0; p < current; p++)
         pos += pats.p[p].bars;
     if (playing_now()) {
-        int bar16 = vw_st.bar16 >= 0 ? vw_st.bar16 : (vw_st.step >= 0 ? vw_st.step % 16 : 0);
-        pos += (float)(vw_st.bar < current_bars ? vw_st.bar : 0u) +
-               ((float)bar16 + vw_st.phase) / 16.f;
+        int32_t tick = rc_tick(&vw_st);
+        /* rc_tick/rp.t0 are the recorder's transport clock. Unlike bar/bar16, this
+         * remains monotonic when the engine loops or the recorder advances patterns. */
+        if (rp.run && tick >= (int32_t)rp.t0)
+            local = ((float)(tick - (int32_t)rp.t0) / (float)RC_TPS) / 16.f;
+        else if (vw_st.steps)
+            local = ((float)(vw_st.steps - 1u) + vw_st.phase) / 16.f;
+        pos += local;
     } else {
         pos += ed.bar + (float)ed.step / 16.f;
     }
@@ -741,8 +745,13 @@ static float hw_focus_bar(void)
 }
 static float hw_window_start(uint32_t total, uint32_t window)
 {
-    float start = hw_focus_bar() - (float)window * 0.35f;
-    float max_start = total > window ? (float)(total - window) : 9999.f;
+    /* Beta keeps the current beat near the player's end of the road. The future
+     * therefore enters at the horizon and travels down toward the playhead. */
+    float extent = total > 128u ? (float)total : 128.f;
+    float k = brk_log2f_c((float)window);
+    float view_k = brk_clampf((7.f - k) * (1.f / 4.4f), 0.f, 1.f);
+    float start = hw_focus_bar() - (float)window * 0.09f;
+    float max_start = extent - (float)window * (1.f - 0.91f * view_k);
     if (start < 0.f)
         start = 0.f;
     if (start > max_start)
@@ -762,8 +771,6 @@ static void vw_highway(void)
     window = 128u >> ed.highway_zoom;
     if (window < 1u)
         window = 1u;
-    if (window > total)
-        window = total;
     start = hw_window_start(total, window);
 
     fill(0, 0, L_W, L_H, COL_BG);
@@ -782,9 +789,15 @@ static void vw_highway(void)
         }
         uint32_t first = (uint32_t)ceilf(start * 16.f), last = (uint32_t)ceilf((start + window) * 16.f);
         for (k = first; k <= last; k++) {
-            float f = ((float)k / 16.f - start) / (float)window, y = horizon + f * (bottom - horizon);
-            int left = cx - (int)(topw / 2.f + (botw - topw) * f / 2.f);
-            int right = cx + (int)(topw / 2.f + (botw - topw) * f / 2.f);
+            float f = 1.f - ((float)k / 16.f - start) / (float)window, y;
+            int left, right;
+            if (f < 0.f)
+                f = 0.f;
+            if (f > 1.f)
+                f = 1.f;
+            y = horizon + f * (bottom - horizon);
+            left = cx - (int)(topw / 2.f + (botw - topw) * f / 2.f);
+            right = cx + (int)(topw / 2.f + (botw - topw) * f / 2.f);
             if (k % 16u == 0u) {
                 fill(left, (int)y, right - left, UY(2) > 1 ? UY(2) : 2, COL_DIM);
             } else if (k % 4u == 0u) {
@@ -801,7 +814,7 @@ static void vw_highway(void)
             continue;
         for (k = 0; k < q->n; k += rc_len(ed_at(p, k))) {
             const rc_ev_t *e = ed_at(p, k);
-            float at, to, f, ft, y, y2, width;
+            float at, to, f, ft, y, y2, width, ytop, ybottom;
             int lane, x, x2, up;
             col_t c;
             if (e->op != RC_KEY_DN && e->op != RC_PAD_DN && e->op != RC_PFX && e->op < RC_SET8)
@@ -812,20 +825,26 @@ static void vw_highway(void)
                          : at + 1.f / 16.f;
             if (to < 0.f || at > (float)window)
                 continue;
-            f = at / (float)window;
-            ft = to / (float)window;
+            f = 1.f - at / (float)window;
+            ft = 1.f - to / (float)window;
             if (f < 0.f)
                 f = 0.f;
+            if (f > 1.f)
+                f = 1.f;
+            if (ft < 0.f)
+                ft = 0.f;
             if (ft > 1.f)
                 ft = 1.f;
             y = horizon + f * (bottom - horizon);
             y2 = horizon + ft * (bottom - horizon);
             lane = e->op == RC_PAD_DN || e->op == RC_PFX ? 16 : e->a & 15u;
-            width = (botw * .88f) / 16.f;
+            width = ((float)topw + (float)(botw - topw) * f) * .88f / 16.f;
             x = cx + (int)(((float)lane - 7.5f) * (topw / 2.f + (botw - topw) * f / 2.f) / 8.f);
             x2 = cx + (int)(((float)lane - 7.5f) * (topw / 2.f + (botw - topw) * ft / 2.f) / 8.f);
             c = hw_event_col(e);
-            fill(x - (int)(width / 2.f), (int)y, (int)width, (int)(y2 - y + UY(5)), c);
+            ytop = y < y2 ? y : y2;
+            ybottom = y > y2 ? y : y2;
+            fill(x - (int)(width / 2.f), (int)ytop, (int)width, (int)(ybottom - ytop + UY(5)), c);
             if (e->op == RC_KEY_DN) {
                 snprintf(t, sizeof t, "%u", (unsigned)(e->a & 15u) + 1u);
                 text(1, FS(13), x, (int)y + UY(3), t, COL_BG, 1);
@@ -836,7 +855,7 @@ static void vw_highway(void)
         }
     }
     if (playing_now()) {
-        float f = (hw_focus_bar() - start) / (float)window;
+        float f = 1.f - (hw_focus_bar() - start) / (float)window;
         if (f >= 0.f && f <= 1.f)
             fill(cx - UX(2), horizon + (int)(f * (bottom - horizon)), UX(4), UY(9), COL_WHITE);
     }
@@ -1000,8 +1019,6 @@ static void vw_highway_panel(void)
     window = 128u >> ed.highway_zoom;
     if (window < 1u)
         window = 1u;
-    if (window > total)
-        window = total;
     start = hw_window_start(total, window);
 
     fill(x0, y0, w, h, COL_BG);
@@ -1018,9 +1035,15 @@ static void vw_highway_panel(void)
         }
         uint32_t first = (uint32_t)ceilf(start * 16.f), last = (uint32_t)ceilf((start + window) * 16.f);
         for (k = first; k <= last; k++) {
-            float f = ((float)k / 16.f - start) / (float)window, yy = horizon + f * (bottom - horizon);
-            int left = cx - (int)(topw / 2.f + (botw - topw) * f / 2.f);
-            int right = cx + (int)(topw / 2.f + (botw - topw) * f / 2.f);
+            float f = 1.f - ((float)k / 16.f - start) / (float)window, yy;
+            int left, right;
+            if (f < 0.f)
+                f = 0.f;
+            if (f > 1.f)
+                f = 1.f;
+            yy = horizon + f * (bottom - horizon);
+            left = cx - (int)(topw / 2.f + (botw - topw) * f / 2.f);
+            right = cx + (int)(topw / 2.f + (botw - topw) * f / 2.f);
             if (k % 16u == 0u)
                 fill(left, (int)yy, right - left, 1, COL_DIM);
             else if (k % 4u == 0u)
@@ -1036,7 +1059,7 @@ static void vw_highway_panel(void)
             continue;
         for (k = 0; k < q->n; k += rc_len(ed_at(p, k))) {
             const rc_ev_t *e = ed_at(p, k);
-            float at, to, f, ft, yy, yy2, width;
+            float at, to, f, ft, yy, yy2, width, ytop, ybottom;
             int lane, xx, up;
             if (e->op != RC_KEY_DN && e->op != RC_PAD_DN && e->op != RC_PFX && e->op < RC_SET8)
                 continue;
@@ -1046,23 +1069,29 @@ static void vw_highway_panel(void)
                          : at + 1.f / 16.f;
             if (to < 0.f || at > (float)window)
                 continue;
-            f = at / (float)window;
-            ft = to / (float)window;
+            f = 1.f - at / (float)window;
+            ft = 1.f - to / (float)window;
             if (f < 0.f)
                 f = 0.f;
+            if (f > 1.f)
+                f = 1.f;
+            if (ft < 0.f)
+                ft = 0.f;
             if (ft > 1.f)
                 ft = 1.f;
             yy = horizon + f * (bottom - horizon);
             yy2 = horizon + ft * (bottom - horizon);
             lane = e->op == RC_PAD_DN || e->op == RC_PFX ? 16 : e->a & 15u;
-            width = (botw * .88f) / 16.f;
+            width = ((float)topw + (float)(botw - topw) * f) * .88f / 16.f;
             xx = cx + (int)(((float)lane - 7.5f) * (topw / 2.f + (botw - topw) * f / 2.f) / 8.f);
-            fill(xx - (int)(width / 2.f), (int)yy, (int)width, (int)(yy2 - yy + 2), hw_event_col(e));
+            ytop = yy < yy2 ? yy : yy2;
+            ybottom = yy > yy2 ? yy : yy2;
+            fill(xx - (int)(width / 2.f), (int)ytop, (int)width, (int)(ybottom - ytop + 2), hw_event_col(e));
             shown++;
         }
     }
     if (playing_now()) {
-        float f = (hw_focus_bar() - start) / (float)window;
+        float f = 1.f - (hw_focus_bar() - start) / (float)window;
         if (f >= 0.f && f <= 1.f)
             fill(cx - 1, horizon + (int)(f * (bottom - horizon)), 2, 5, COL_WHITE);
     }
