@@ -749,48 +749,29 @@ static float hw_focus_bar(void)
 }
 static float hw_window_start(uint32_t total, uint32_t window)
 {
-    /* This is the beta camera: at full-session zoom it is overhead; zooming in
-     * moves the playhead to the player's end and lets future bars enter at the horizon. */
+    /* Beta keeps the current beat near the player's end of the road. The future
+     * therefore enters at the horizon and travels down toward the playhead. */
     float extent = total > 128u ? (float)total : 128.f;
     float k = brk_log2f_c((float)window);
     float view_k = brk_clampf((7.f - k) * (1.f / 4.4f), 0.f, 1.f);
     float start = hw_focus_bar() - (float)window * 0.09f;
-    float min_start = -(float)window * 0.09f * view_k;
     float max_start = extent - (float)window * (1.f - 0.91f * view_k);
-    if (start < min_start)
-        start = min_start;
+    if (start < 0.f)
+        start = 0.f;
     if (start > max_start)
         start = max_start;
     return start;
 }
-static float hw_view_k(uint32_t window)
-{
-    return brk_clampf((7.f - brk_log2f_c((float)window)) * (1.f / 4.4f), 0.f, 1.f);
-}
-static float hw_view_scale(float u, float depth)
-{
-    if (u < -0.08f)
-        u = -0.08f;
-    return 1.f / (1.f + u * depth);
-}
-static float hw_view_y(float u, float top, float bottom, float depth)
-{
-    float s = hw_view_scale(u, depth);
-    return bottom - (bottom - top) * u * (1.f + depth) * s;
-}
 static void vw_highway(void)
 {
     uint32_t total = NPAT * RC_BARS_MAX, p, k, window, shown = 0u;
-    float start, view_k, depth, lane_width;
-    int horizon = L_H * 24 / 100, bottom = L_H * 94 / 100, cx = L_W / 2;
+    float start;
+    int horizon = L_H * 24 / 100, bottom = L_H * 94 / 100, cx = L_W / 2, topw = L_W * 18 / 100, botw = L_W * 94 / 100;
     char t[64];
     window = 128u >> ed.highway_zoom;
     if (window < 1u)
         window = 1u;
     start = hw_window_start(total, window);
-    view_k = hw_view_k(window);
-    depth = 9.f * view_k;
-    lane_width = (L_W / 240.f) * (10.6f + 6.9f * view_k);
 
     fill(0, 0, L_W, L_H, COL_BG);
     text(1, FS(30), UX(18), UY(16), "HIGHWAY", COL_HI, 0);
@@ -800,30 +781,27 @@ static void vw_highway(void)
     {
         int lane;
         for (lane = 0; lane <= 16; lane++) {
-            float s = hw_view_scale(1.f, depth);
-            int x0 = cx + (int)(((float)lane - 8.f) * lane_width * s);
-            int x1 = cx + (int)(((float)lane - 8.f) * lane_width);
+            float top_x = cx + ((float)lane - 8.f) * topw / 8.f;
+            float bot_x = cx + ((float)lane - 8.f) * botw / 8.f;
+            int x0 = (int)top_x, x1 = (int)bot_x;
             SDL_SetRenderDrawColor(g_ren, COL_LINE.r, COL_LINE.g, COL_LINE.b, 255);
             SDL_RenderDrawLine(g_ren, x0, horizon, x1, bottom);
         }
-        {
-            int32_t first = (int32_t)floorf(start * 16.f) - 1;
-            int32_t last = (int32_t)ceilf((start + (float)window) * 16.f);
-            int32_t kk;
-            for (kk = first; kk <= last; kk++) {
-                float u = ((float)kk / 16.f - start) / (float)window;
-                float s, y;
-                int left, right;
-                if (u < -0.08f || u > 1.f)
-                    continue;
-                s = hw_view_scale(u, depth);
-                y = hw_view_y(u, (float)horizon, (float)bottom, depth);
-                left = cx - (int)(8.f * lane_width * s);
-                right = cx + (int)(8.f * lane_width * s);
-                if (kk % 16 == 0)
-                    fill(left, (int)y, right - left, UY(2) > 1 ? UY(2) : 2, COL_DIM);
-                else if (kk % 4 == 0)
-                    fill(left, (int)y, right - left, 1, COL_LINE);
+        uint32_t first = (uint32_t)ceilf(start * 16.f), last = (uint32_t)ceilf((start + window) * 16.f);
+        for (k = first; k <= last; k++) {
+            float f = 1.f - ((float)k / 16.f - start) / (float)window, y;
+            int left, right;
+            if (f < 0.f)
+                f = 0.f;
+            if (f > 1.f)
+                f = 1.f;
+            y = horizon + f * (bottom - horizon);
+            left = cx - (int)(topw / 2.f + (botw - topw) * f / 2.f);
+            right = cx + (int)(topw / 2.f + (botw - topw) * f / 2.f);
+            if (k % 16u == 0u) {
+                fill(left, (int)y, right - left, UY(2) > 1 ? UY(2) : 2, COL_DIM);
+            } else if (k % 4u == 0u) {
+                fill(left, (int)y, right - left, 1, COL_LINE);
             }
         }
     }
@@ -834,7 +812,7 @@ static void vw_highway(void)
             continue;
         for (k = 0; k < q->n; k += rc_len(ed_at(p, k))) {
             const rc_ev_t *e = ed_at(p, k);
-            float at, to, u, ut, s, st, y, y2, width, ytop, ybottom;
+            float at, to, f, ft, y, y2, width, ytop, ybottom;
             int lane, x, x2, up;
             col_t c;
             if (e->op != RC_KEY_DN && e->op != RC_PAD_DN && e->op != RC_PFX && e->op < RC_SET8)
@@ -843,26 +821,24 @@ static void vw_highway(void)
             up = ed_up(p, k);
             to = up >= 0 ? ((float)po + (float)ed_at(p, (uint32_t)up)->t / (float)ED_BAR_T) - (float)start
                          : at + 1.f / 16.f;
-            if (to < -0.08f * (float)window || at > (float)window)
+            if (to < 0.f || at > (float)window)
                 continue;
-            u = at / (float)window;
-            ut = to / (float)window;
-            if (u < -0.08f)
-                u = -0.08f;
-            if (u > 1.f)
-                u = 1.f;
-            if (ut < -0.08f)
-                ut = -0.08f;
-            if (ut > 1.f)
-                ut = 1.f;
-            s = hw_view_scale(u, depth);
-            st = hw_view_scale(ut, depth);
-            y = hw_view_y(u, (float)horizon, (float)bottom, depth);
-            y2 = hw_view_y(ut, (float)horizon, (float)bottom, depth);
+            f = 1.f - at / (float)window;
+            ft = 1.f - to / (float)window;
+            if (f < 0.f)
+                f = 0.f;
+            if (f > 1.f)
+                f = 1.f;
+            if (ft < 0.f)
+                ft = 0.f;
+            if (ft > 1.f)
+                ft = 1.f;
+            y = horizon + f * (bottom - horizon);
+            y2 = horizon + ft * (bottom - horizon);
             lane = e->op == RC_PAD_DN || e->op == RC_PFX ? 16 : e->a & 15u;
-            width = lane_width * s * .88f;
-            x = cx + (int)(((float)lane - 7.5f) * lane_width * s);
-            x2 = cx + (int)(((float)lane - 7.5f) * lane_width * st);
+            width = ((float)topw + (float)(botw - topw) * f) * .88f / 16.f;
+            x = cx + (int)(((float)lane - 7.5f) * (topw / 2.f + (botw - topw) * f / 2.f) / 8.f);
+            x2 = cx + (int)(((float)lane - 7.5f) * (topw / 2.f + (botw - topw) * ft / 2.f) / 8.f);
             c = hw_event_col(e);
             ytop = y < y2 ? y : y2;
             ybottom = y > y2 ? y : y2;
@@ -877,12 +853,9 @@ static void vw_highway(void)
         }
     }
     if (playing_now()) {
-        float u = (hw_focus_bar() - start) / (float)window;
-        if (u >= -0.08f && u <= 1.f) {
-            float s = hw_view_scale(u, depth);
-            int y = (int)hw_view_y(u, (float)horizon, (float)bottom, depth);
-            fill(cx - (int)(lane_width * s), y, (int)(2.f * lane_width * s), UY(5), COL_WHITE);
-        }
+        float f = 1.f - (hw_focus_bar() - start) / (float)window;
+        if (f >= 0.f && f <= 1.f)
+            fill(cx - UX(2), horizon + (int)(f * (bottom - horizon)), UX(4), UY(9), COL_WHITE);
     }
     if (!shown)
         text(1, FS(22), cx, (horizon + bottom) / 2, "PLAY OR RECORD TO FILL THE ROAD", COL_GRAY, 1);
@@ -1032,17 +1005,15 @@ static void vw_knobs(void)
 static void vw_highway_panel(void)
 {
     uint32_t total = NPAT * RC_BARS_MAX, p, k, window, shown = 0u;
-    float start, view_k, depth, lane_width;
+    float start;
     int x0 = UX(8), y0 = UY(516), w = L_W - UX(16), h = UY(144);
     int horizon = y0 + h * 24 / 100, bottom = y0 + h * 94 / 100, cx = x0 + w / 2;
+    int topw = w * 18 / 100, botw = w * 94 / 100;
     char t[48];
     window = 128u >> ed.highway_zoom;
     if (window < 1u)
         window = 1u;
     start = hw_window_start(total, window);
-    view_k = hw_view_k(window);
-    depth = 9.f * view_k;
-    lane_width = (w / 240.f) * (10.6f + 6.9f * view_k);
 
     fill(x0, y0, w, h, COL_BG);
     text(1, FS(16), x0 + UX(8), y0 + UY(5), "HIGHWAY", COL_HI, 0);
@@ -1051,31 +1022,26 @@ static void vw_highway_panel(void)
     {
         int lane;
         for (lane = 0; lane <= 16; lane++) {
-            float s = hw_view_scale(1.f, depth);
-            int xa = cx + (int)(((float)lane - 8.f) * lane_width * s);
-            int xb = cx + (int)(((float)lane - 8.f) * lane_width);
+            int xa = cx + (int)(((float)lane - 8.f) * topw / 8.f);
+            int xb = cx + (int)(((float)lane - 8.f) * botw / 8.f);
             SDL_SetRenderDrawColor(g_ren, COL_LINE.r, COL_LINE.g, COL_LINE.b, 255);
             SDL_RenderDrawLine(g_ren, xa, horizon, xb, bottom);
         }
-        {
-            int32_t first = (int32_t)floorf(start * 16.f) - 1;
-            int32_t last = (int32_t)ceilf((start + (float)window) * 16.f);
-            int32_t kk;
-            for (kk = first; kk <= last; kk++) {
-                float u = ((float)kk / 16.f - start) / (float)window;
-                float s, yy;
-                int left, right;
-                if (u < -0.08f || u > 1.f)
-                    continue;
-                s = hw_view_scale(u, depth);
-                yy = hw_view_y(u, (float)horizon, (float)bottom, depth);
-                left = cx - (int)(8.f * lane_width * s);
-                right = cx + (int)(8.f * lane_width * s);
-                if (kk % 16 == 0)
-                    fill(left, (int)yy, right - left, 1, COL_DIM);
-                else if (kk % 4 == 0)
-                    fill(left, (int)yy, right - left, 1, COL_LINE);
-            }
+        uint32_t first = (uint32_t)ceilf(start * 16.f), last = (uint32_t)ceilf((start + window) * 16.f);
+        for (k = first; k <= last; k++) {
+            float f = 1.f - ((float)k / 16.f - start) / (float)window, yy;
+            int left, right;
+            if (f < 0.f)
+                f = 0.f;
+            if (f > 1.f)
+                f = 1.f;
+            yy = horizon + f * (bottom - horizon);
+            left = cx - (int)(topw / 2.f + (botw - topw) * f / 2.f);
+            right = cx + (int)(topw / 2.f + (botw - topw) * f / 2.f);
+            if (k % 16u == 0u)
+                fill(left, (int)yy, right - left, 1, COL_DIM);
+            else if (k % 4u == 0u)
+                fill(left, (int)yy, right - left, 1, COL_LINE);
         }
     }
     for (p = 0; p < NPAT; p++) {
@@ -1085,7 +1051,7 @@ static void vw_highway_panel(void)
             continue;
         for (k = 0; k < q->n; k += rc_len(ed_at(p, k))) {
             const rc_ev_t *e = ed_at(p, k);
-            float at, to, u, ut, s, yy, yy2, width, ytop, ybottom;
+            float at, to, f, ft, yy, yy2, width, ytop, ybottom;
             int lane, xx, up;
             if (e->op != RC_KEY_DN && e->op != RC_PAD_DN && e->op != RC_PFX && e->op < RC_SET8)
                 continue;
@@ -1093,24 +1059,23 @@ static void vw_highway_panel(void)
             up = ed_up(p, k);
             to = up >= 0 ? ((float)po + (float)ed_at(p, (uint32_t)up)->t / (float)ED_BAR_T) - (float)start
                          : at + 1.f / 16.f;
-            if (to < -0.08f * (float)window || at > (float)window)
+            if (to < 0.f || at > (float)window)
                 continue;
-            u = at / (float)window;
-            ut = to / (float)window;
-            if (u < -0.08f)
-                u = -0.08f;
-            if (u > 1.f)
-                u = 1.f;
-            if (ut < -0.08f)
-                ut = -0.08f;
-            if (ut > 1.f)
-                ut = 1.f;
-            s = hw_view_scale(u, depth);
-            yy = hw_view_y(u, (float)horizon, (float)bottom, depth);
-            yy2 = hw_view_y(ut, (float)horizon, (float)bottom, depth);
+            f = 1.f - at / (float)window;
+            ft = 1.f - to / (float)window;
+            if (f < 0.f)
+                f = 0.f;
+            if (f > 1.f)
+                f = 1.f;
+            if (ft < 0.f)
+                ft = 0.f;
+            if (ft > 1.f)
+                ft = 1.f;
+            yy = horizon + f * (bottom - horizon);
+            yy2 = horizon + ft * (bottom - horizon);
             lane = e->op == RC_PAD_DN || e->op == RC_PFX ? 16 : e->a & 15u;
-            width = lane_width * s * .88f;
-            xx = cx + (int)(((float)lane - 7.5f) * lane_width * s);
+            width = ((float)topw + (float)(botw - topw) * f) * .88f / 16.f;
+            xx = cx + (int)(((float)lane - 7.5f) * (topw / 2.f + (botw - topw) * f / 2.f) / 8.f);
             ytop = yy < yy2 ? yy : yy2;
             ybottom = yy > yy2 ? yy : yy2;
             fill(xx - (int)(width / 2.f), (int)ytop, (int)width, (int)(ybottom - ytop + 2), hw_event_col(e));
@@ -1118,12 +1083,9 @@ static void vw_highway_panel(void)
         }
     }
     if (playing_now()) {
-        float u = (hw_focus_bar() - start) / (float)window;
-        if (u >= -0.08f && u <= 1.f) {
-            float s = hw_view_scale(u, depth);
-            int y = (int)hw_view_y(u, (float)horizon, (float)bottom, depth);
-            fill(cx - (int)(lane_width * s), y, (int)(2.f * lane_width * s), 5, COL_WHITE);
-        }
+        float f = 1.f - (hw_focus_bar() - start) / (float)window;
+        if (f >= 0.f && f <= 1.f)
+            fill(cx - 1, horizon + (int)(f * (bottom - horizon)), 2, 5, COL_WHITE);
     }
     if (!shown)
         text(1, FS(13), cx, (horizon + bottom) / 2, "PLAY OR RECORD TO FILL THE ROAD", COL_GRAY, 1);
