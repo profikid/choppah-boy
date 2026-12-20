@@ -812,7 +812,9 @@ static float hw_view_y(float u, float top, float bottom, float depth)
 }
 static float hw_event_x(int lane, float cx, float lane_width, float u, float depth)
 {
-    return cx + ((float)lane - 7.5f) * lane_width * hw_view_scale(u, depth);
+    /* FM-1 numbers the road edges -8..+8.  The old -7.5 offset made the
+     * full-screen road visibly drift right and put the compact panel off-centre. */
+    return cx + ((float)lane - 8.f) * lane_width * hw_view_scale(u, depth);
 }
 static void hw_waveform(int slice, int x, int y, int w, int h)
 {
