@@ -915,6 +915,11 @@ static void vw_edit(void)
 }
 
 /* --------------------------------------------------------------------------------------------------- K1-K4 --- */
+static const char *vw_modifier_hint(int ly)
+{
+    return ly == LY_HI ? "HOLD R1: SLICES 9-16" : ly == LY_PADS ? "HOLD L1: PADS 1-8" :
+           ly == LY_PADS2 ? "HOLD L1 + R1: PADS 9-11" : NULL;
+}
 static void vw_play_sticks(void)
 {
     int y = UY(412), h = UY(92), stick_w = UX(142), r = UY(27), cy = y + UY(47), i;
@@ -1016,7 +1021,8 @@ static void vw_highway_panel(void)
     start = hw_window_start(total, window);
 
     fill(x0, y0, w, h, COL_BG);
-    text(1, FS(16), x0 + UX(8), y0 + UY(5), "HIGHWAY", COL_HI, 0);
+    text_fit(1, FS(16), x0 + UX(8), y0 + UY(5), w - UX(16),
+             vw_modifier_hint(layer_now()) ? vw_modifier_hint(layer_now()) : "HIGHWAY", COL_HI, 0);
     snprintf(t, sizeof t, "%u BARS", (unsigned)window);
     text(1, FS(12), x0 + w - UX(8), y0 + UY(8), t, COL_GRAY, 2);
     {
@@ -1148,6 +1154,8 @@ static void vw_cheat(void)
     char t[48];
     compact = ly == LY_PLAY;
     cols = compact ? 5 : 4;
+    if (vw_modifier_hint(ly))             /* modifier layers keep the PLAY surface; only its footer text changes */
+        return;
     if (compact)
         y0 = UY(668);
     if (pref_layout == 1 && ly == LY_PLAY)   /* the cheat sheet off: the page gets its room (held layers still show) */
@@ -1285,6 +1293,8 @@ static void vw_tiny(void)
              : ui.page == PG_SPLIT ? "SPLIT" : ui.page == PG_GEN ? "GENERATOR" : ui.page == PG_LOOP ? "LOOP" : "");
     fill(0, 21, w, 1, COL_LINE);
     text(1, s2, 4, 23, t, COL_HI, 0);
+    if (vw_modifier_hint(layer_now()))
+        text_fit(1, s2, 4, ky - font_of(1, s2)->h - 2, w - 8, vw_modifier_hint(layer_now()), COL_HI, 0);
     if (n) {
         vw_peaks(w - 8);
         for (x = 0; x < w - 8; x++) {
@@ -1408,7 +1418,7 @@ static int draw_frame(void)                      /* drawn (to present) or not: n
                 case VP_EDIT: vw_edit(); break;
                 }
                 vw_knobs();
-                if (ui.page == PG_HOME && layer_now() == LY_PLAY)
+                if (ui.page == PG_HOME && (layer_now() == LY_PLAY || vw_modifier_hint(layer_now())))
                     vw_highway_panel();
                 vw_cheat();
             }
